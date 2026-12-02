@@ -6,6 +6,8 @@ I wanted to make a bouquet builder where every flower, fold, and ribbon is drawn
 
 Open `index.html` in your browser. The page uses HTML, CSS, and JavaScript. It places characters in 3D and draws them on a Canvas 2D view. Drag to rotate, and scroll or pinch to zoom. It works offline.
 
+See the [project structure](docs/file-structure.md) for the same editor split into HTML, CSS, and JavaScript modules.
+
 ## Features
 
 - Pick from eight flower types and arrange up to 12 stems.
