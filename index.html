@@ -1,0 +1,2408 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<title>ASCII Florist</title>
+<style>
+  :root {
+    --page: #f3efe6;
+    --panel: #fbf8f1;
+    --ink: #272d25;
+    --muted: #606759;
+    --green: #334b36;
+    --rule: #dfd8ca;
+    --mono: "Cascadia Mono", "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+    --serif: Georgia, "Times New Roman", serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    color: var(--ink);
+    background: var(--page);
+    font: 15px/1.5 "Segoe UI", sans-serif;
+  }
+  button, input { font: inherit; }
+  button { cursor: pointer; color: inherit; }
+  button:disabled { cursor: default; }
+  :focus-visible { outline: 2px solid #395943; outline-offset: 3px; }
+  .visually-hidden {
+    position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+    overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0;
+  }
+  .shell { width: min(1240px, calc(100% - 88px)); margin: 0 auto; }
+  .masthead {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; padding: 16px 0;
+    border-bottom: 1px solid #d8d1c2;
+    color: var(--green); font: 600 13px/1 var(--mono); letter-spacing: -.025em;
+  }
+  .brand, .document-tools { display: flex; align-items: center; gap: 8px; }
+  .brand { margin-right: auto; white-space: nowrap; }
+  .document-tools { flex-wrap: wrap; font-family: "Segoe UI", sans-serif; letter-spacing: 0; }
+  .mark {
+    display: grid; place-items: center; width: 30px; height: 30px; border: 1px solid #c5ccbb;
+    border-radius: 50%; font: 700 18px/1 var(--mono); background: #e7eadc;
+  }
+  .intro { margin: 37px 0 30px; }
+  h1, h2, p { margin: 0; }
+  h1 {
+    font: 400 clamp(50px, 6.3vw, 91px)/.99 var(--serif);
+    letter-spacing: -.078em;
+  }
+  h1 em { color: #49644c; font-weight: 400; padding-right: .12em; }
+  .intro p { margin-top: 15px; color: var(--muted); font-size: 16px; }
+  .worktable {
+    display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(320px, 1fr);
+    gap: 20px; align-items: start; padding-bottom: 38px;
+  }
+  .preview, .controls {
+    min-width: 0; border: 1px solid var(--rule); border-radius: 15px;
+    background: var(--panel);
+  }
+  .preview { display: flex; flex-direction: column; overflow: hidden; position: sticky; top: 12px; container-type: inline-size; }
+  .preview-head {
+    display: flex; justify-content: space-between; align-items: center; gap: 12px;
+    padding: 17px 20px; min-height: 73px;
+  }
+  .preview h2, .controls h2 { font: 400 26px/1.1 var(--serif); letter-spacing: -.042em; }
+  .preview-meta { color: var(--muted); font: 12px/1.4 var(--mono); margin-top: 4px; }
+  .preview-tools { display: flex; align-items: center; gap: 7px; }
+  .view-button {
+    min-height: 42px; padding: 8px 11px; border: 1px solid var(--rule);
+    border-radius: 7px; background: transparent; color: var(--green);
+    font-size: 13px; font-weight: 600; white-space: nowrap;
+  }
+  .view-button:hover:enabled { background: #eeeee2; }
+  .view-button:disabled { opacity: .52; }
+  .best-view { background: #edf0e5; border-color: #d2d9c8; }
+  .download {
+    display: inline-flex; align-items: center; justify-content: center; gap: 9px;
+    border: 1px solid #2b402e; border-radius: 7px; background: var(--green);
+    color: #fffdf6; padding: 9px 14px; font-size: 13px; font-weight: 600;
+    white-space: nowrap; min-height: 42px;
+  }
+  .download:hover:enabled { background: #263d2a; }
+  .download:disabled { opacity: .52; }
+  .download-icon { font: 600 16px/1 var(--mono); }
+  .drawing {
+    position: relative; flex: 1; display: grid; place-items: center;
+    border-top: 1px solid var(--rule); background: #f7f3e9;
+    min-height: 0; padding: 19px;
+  }
+  .drawing::before {
+    content: ""; position: absolute; inset: 13px; border: 1px solid #e0d9c9;
+    border-radius: 4px; pointer-events: none;
+  }
+  .canvas-stage { position: relative; width: min(100%, 668px); overflow: hidden; }
+  canvas {
+    display: block; width: 100%; height: auto;
+    cursor: grab; touch-action: none;
+  }
+  canvas.is-dragging { cursor: grabbing; }
+  canvas:focus-visible { outline-offset: -3px; }
+  .bloom-highlight {
+    position: absolute; border: 1px dashed #48684f; border-radius: 50%;
+    pointer-events: none; transform: translate(-50%, -50%); box-shadow: 0 0 0 2px #f7f3e9b3;
+  }
+  .view-hint {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 5px 10px;
+    padding: 8px 20px; border-top: 1px solid var(--rule);
+    color: var(--muted); font: 11px/1.35 var(--mono);
+  }
+  .png-option { display: flex; align-items: center; gap: 4px; cursor: pointer; min-height: 22px; }
+  .png-option input { margin: 0; accent-color: var(--green); }
+  .touch-hint { display: none; }
+  @media (pointer: coarse) {
+    .mouse-hint { display: none; }
+    .touch-hint { display: inline; }
+  }
+  .empty {
+    position: absolute; inset: 0; display: grid; place-items: center;
+    pointer-events: none; text-align: center; padding: 24px;
+    color: var(--muted); font: italic 22px/1.25 var(--serif);
+  }
+  [hidden] { display: none !important; }
+  .notice {
+    position: absolute; right: 22px; bottom: 22px; margin: 0;
+    border: 1px solid var(--rule); border-radius: 5px; padding: 5px 9px;
+    background: var(--panel); font-size: 12px;
+  }
+  .control-tabs {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px;
+    padding: 8px; background: #f2eee4; border-bottom: 1px solid var(--rule); border-radius: 14px 14px 0 0;
+  }
+  .control-tab {
+    min-height: 42px; padding: 7px 12px; border: 1px solid transparent; border-radius: 7px;
+    background: transparent; color: #535f50; font-size: 14px; font-weight: 600;
+  }
+  .control-tab:hover { background: #f8f5ed; }
+  .control-tab[aria-selected="true"] { color: #fdfbf3; background: #405943; border-color: #354c38; }
+  .control-panel { padding: 19px 23px 22px; }
+  .control-panel:focus-visible { outline-offset: -3px; }
+  .control-section + .control-section { border-top: 1px solid var(--rule); margin-top: 19px; padding-top: 16px; }
+  .section-heading { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 11px; }
+  .flower-heading { align-items: center; }
+  .flower-limit { text-align: left; }
+  .selection { color: var(--muted); font: 11px/1.4 var(--mono); text-align: right; }
+  .flower-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .flower-card {
+    min-width: 0; background: #f7f2e9; border: 1px solid #e6ded0; border-radius: 8px;
+    padding: 7px 8px 6px;
+  }
+  .flower-card[data-selected="true"] { border-color: #c7cdb9; background: #f2f2e7; }
+  .flower-art {
+    width: 100%; height: 43px; margin: 0;
+    font: 700 9px/8px var(--mono); white-space: pre;
+    display: grid; place-content: center; text-align: left;
+  }
+  .flower-row { display: flex; justify-content: space-between; align-items: center; gap: 3px; min-height: 33px; }
+  .flower-name { font-size: 13px; font-weight: 600; line-height: 1.15; }
+  .stepper { display: flex; align-items: center; gap: 2px; }
+  .quantity { min-width: 14px; text-align: center; font: 12px/1 var(--mono); }
+  .stepper button {
+    display: grid; place-items: center; width: 26px; height: 30px; padding: 0;
+    border: 1px solid transparent; border-radius: 5px; background: transparent;
+    color: var(--green); font: 17px/1 var(--mono);
+  }
+  .stepper .add { background: #e4e9db; border-color: #d1d9c7; }
+  .stepper button:hover:enabled { background: #d6dfcc; }
+  .stepper button:disabled { opacity: .46; }
+  .palette { display: flex; flex-wrap: wrap; gap: 8px; }
+  .swatch, .custom-color {
+    position: relative; display: grid; place-items: center; width: 37px; height: 37px;
+    border: 1px solid transparent; background: transparent; border-radius: 50%; padding: 0;
+  }
+  .swatch::before, .custom-color::before {
+    content: ""; width: 29px; height: 29px; background: var(--swatch);
+    border: 1px solid #282b2926; border-radius: 50%;
+  }
+  .swatch:hover, .custom-color:hover { border-color: #888f7d; }
+  .swatch[aria-pressed="true"], .custom-color[data-selected="true"] { border-color: #344638; }
+  .custom-color { cursor: pointer; }
+  .custom-color::before { background: var(--swatch, #f1ebdf); border: 1px dashed #858978; }
+  .custom-color::after { content: "+"; position: absolute; font: 16px/1 var(--mono); color: var(--swatch-ink, #485344); pointer-events: none; }
+  .custom-color input {
+    position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0;
+    cursor: pointer; padding: 0; border: 0;
+  }
+  .custom-color:focus-within { outline: 2px solid #395943; outline-offset: 3px; }
+  .ribbon-styles {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 14px;
+    padding: 4px; border: 1px solid #e8e1d5; border-radius: 8px; background: #f0ece1;
+  }
+  .ribbon-styles button {
+    display: flex; justify-content: center; align-items: center; gap: 8px;
+    min-height: 36px; border: 1px solid transparent; border-radius: 5px;
+    background: transparent; font-size: 13px;
+  }
+  .ribbon-styles button:hover { background: #f7f5ed; }
+  .ribbon-styles button[aria-pressed="true"] { border-color: #d9dfcf; background: #fcfbf5; color: #2d4b32; font-weight: 600; }
+  .ribbon-styles span { font: 600 12px/1 var(--mono); color: #50664a; }
+  .spacing-range {
+    display: block; width: 100%; height: 25px; margin: 0; accent-color: var(--green);
+    cursor: pointer;
+  }
+  .spacing-labels { display: flex; justify-content: space-between; color: var(--muted); font: 11px/1.4 var(--mono); }
+  .weight-target { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 10px; margin-bottom: 9px; }
+  .weight-target label { color: var(--muted); font-size: 13px; }
+  :is(.stem-group, .bloom-editor) { margin-top: 14px; border: 1px solid var(--rule); border-radius: 8px; }
+  .bloom-editor { margin: 0 0 11px; }
+  .bloom-tools { margin-top: 10px; }
+  .bloom-tools .palette { gap: 4px; margin: 2px 0 10px; }
+  .bloom-positions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .bloom-actions { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 6px; }
+  .bloom-color-label, .bloom-position-label { font-size: 13px; font-weight: 600; }
+  #bloom-picker { padding-block: 3px; }
+  :is(.stem-group, .bloom-editor) summary { padding: 9px 12px; cursor: pointer; font-size: 13px; font-weight: 600; }
+  :is(.stem-group, .bloom-editor) summary::marker { color: var(--green); }
+  :is(.stem-group, .bloom-editor)[open] summary { border-bottom: 1px solid var(--rule); }
+  .group-body { padding: 10px 12px 12px; }
+  .group-help { color: var(--muted); font-size: 12px; }
+  .group-toolbar, .rename-form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+  .rename-form { grid-template-columns: minmax(0, 1fr) auto auto; margin: 8px 0; }
+  .group-toolbar select, .rename-form input, .group-action, .weight-target select {
+    min-width: 0; min-height: 34px; border: 1px solid var(--rule); border-radius: 6px;
+    background: #fbf8f1; color: var(--ink); font-family: inherit; line-height: 1.25;
+  }
+  .group-toolbar select, .rename-form input, .weight-target select { width: 100%; padding: 4px 7px; font-size: 13px; }
+  .group-action { padding: 4px 8px; font-size: 12px; font-weight: 600; }
+  .group-action:hover:enabled { background: #eeeee2; }
+  .group-action:disabled { opacity: .52; }
+  .group-action-emphasis { background: #e7ebdf; border-color: #d2d9c8; color: var(--green); }
+  .group-actions { display: flex; gap: 6px; margin: 6px 0 9px; }
+  #group-empty { margin-top: 8px; }
+  .group-list {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 4px 8px; margin: 8px 0 10px;
+  }
+  .stem-choice { display: flex; gap: 6px; align-items: center; min-height: 28px; font-size: 12px; cursor: pointer; }
+  .stem-choice input { margin: 0; accent-color: var(--green); }
+  .stem-assignment {
+    min-width: 0; align-self: start; display: grid; gap: 3px; padding: 6px 7px;
+    border: 1px solid var(--rule); border-radius: 6px; background: #f4f0e6; font-size: 12px;
+  }
+  .stem-origin { color: var(--muted); overflow-wrap: anywhere; font-size: 11px; }
+  .stem-assignment .group-action { justify-self: start; }
+  .group-label { font-size: 13px; font-weight: 600; }
+  @media (max-width: 980px) {
+    .shell { width: calc(100% - 48px); }
+    .control-panel { padding-inline: 16px; }
+  }
+  @media (max-width: 740px) {
+    .shell { width: calc(100% - 28px); }
+    .masthead { padding: 13px 1px; }
+    .intro { margin: 21px 0 19px; }
+    .intro p { margin-top: 9px; font-size: 14px; }
+    .worktable { display: flex; flex-direction: column; align-items: stretch; gap: 12px; padding-bottom: 22px; }
+    .preview { position: sticky; top: 5px; z-index: 2; box-shadow: 0 5px 13px #39352611; }
+    .preview-head { padding: 9px 12px; min-height: 56px; }
+    .preview h2 { font-size: 22px; }
+    .preview-meta { margin-top: 2px; }
+    .download { min-height: 37px; padding: 6px 9px; }
+    .view-button { min-height: 37px; padding: 5px 8px; }
+    .view-hint { padding: 6px 12px; }
+    .drawing { padding: 5px; }
+    .drawing::before { inset: 4px; }
+    .canvas-stage { width: min(100%, calc(43svh * 1.318)); }
+    .control-panel { padding: 15px; }
+    .control-tab { min-height: 44px; }
+    .stepper button { width: 34px; height: 40px; }
+    .spacing-range { height: 36px; }
+    .stem-choice { min-height: 38px; }
+    .group-action, .group-toolbar select, .rename-form input { min-height: 38px; }
+    .weight-target select { min-height: 44px; }
+    #clear-bouquet { min-height: 44px; }
+  }
+  @container (max-width: 435px) {
+    .preview-head { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+    .preview-title-row { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+    .preview-tools { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+    .preview-tools button { min-height: 44px; padding-inline: 4px; }
+  }
+  @media (max-width: 740px) and (min-height: 540px) {
+    .control-tabs { position: sticky; top: calc(var(--preview-height, 0px) + 5px); z-index: 1; }
+    .control-panel { scroll-margin-top: calc(var(--preview-height, 0px) + 72px); }
+    .control-panel :is(button, input, select, summary) { scroll-margin-top: calc(var(--preview-height, 0px) + 72px); }
+  }
+  @media (max-width: 740px) and (max-height: 539px) {
+    .canvas-stage { width: min(100%, calc(37svh * 1.318)); }
+  }
+  @media (max-width: 345px) {
+    .flower-name { font-size: 12px; }
+    .flower-card { padding-inline: 5px; }
+    .stepper button { width: 24px; }
+    .download-icon { display: none; }
+    .preview-tools { gap: 4px; }
+    .view-button, .download { font-size: 12px; }
+  }
+</style>
+</head>
+<body>
+<div class="shell">
+  <header class="masthead">
+    <div class="brand"><span class="mark" aria-hidden="true">*</span> ASCII Florist</div>
+    <div class="document-tools" aria-label="Bouquet history and files" role="group">
+      <button class="group-action" id="undo" type="button" title="Undo (Ctrl or Command + Z)" disabled>Undo</button>
+      <button class="group-action" id="redo" type="button" title="Redo (Ctrl or Command + Shift + Z)" disabled>Redo</button>
+      <button class="group-action" id="open-bouquet" type="button">Open bouquet</button>
+      <button class="group-action group-action-emphasis" id="save-bouquet" type="button">Save bouquet</button>
+      <input id="bouquet-file" type="file" accept=".json,application/json" hidden>
+    </div>
+  </header>
+  <main>
+    <div class="intro">
+      <h1>Build a <em>bouquet.</em></h1>
+      <p>Arrange flowers, paper, and ribbon made from keyboard characters.</p>
+    </div>
+    <div class="worktable">
+      <section class="preview" aria-labelledby="preview-title">
+        <div class="preview-head">
+          <div class="preview-title-row">
+            <h2 id="preview-title">Your bouquet</h2>
+            <p class="preview-meta" id="stem-count" aria-live="polite"></p>
+          </div>
+          <div class="preview-tools">
+            <button class="view-button best-view" id="best-view" type="button">Best view</button>
+            <button class="view-button" id="reset-view" type="button">Reset view</button>
+            <button class="download" id="download" type="button"><span class="download-icon" aria-hidden="true">↓</span> Save PNG</button>
+          </div>
+        </div>
+        <div class="drawing">
+          <div class="canvas-stage">
+            <canvas id="bouquet" role="img" aria-label="3D bouquet preview" aria-describedby="keyboard-help" tabindex="0">Your browser needs canvas support to display the bouquet.</canvas>
+            <span class="bloom-highlight" id="bloom-highlight" aria-hidden="true" hidden></span>
+          </div>
+          <p class="empty" id="empty" hidden>Pick a flower to start your bouquet.</p>
+          <p class="notice" id="notice" role="status" hidden></p>
+        </div>
+        <div class="view-hint">
+          <span class="mouse-hint" aria-hidden="true">Drag to rotate · Scroll to zoom</span><span class="touch-hint" aria-hidden="true">Drag to rotate · Pinch to zoom</span>
+          <label class="png-option"><input type="checkbox" id="transparent-png"> Transparent PNG</label>
+        </div>
+        <p class="visually-hidden" id="keyboard-help">Use the arrow keys to rotate, plus or minus to zoom, and Home to reset the view. Use Edit a bloom in the Flowers tab to select a stem with the keyboard.</p>
+      </section>
+      <div class="controls">
+        <div class="control-tabs" role="tablist" aria-label="Bouquet controls">
+          <button class="control-tab" id="flowers-tab" type="button" role="tab" aria-selected="true" aria-controls="flowers-panel">Flowers</button>
+          <button class="control-tab" id="finishing-tab" type="button" role="tab" aria-selected="false" aria-controls="finishing-panel" tabindex="-1">Finishing</button>
+        </div>
+        <div class="control-panel" id="flowers-panel" role="tabpanel" aria-labelledby="flowers-tab" tabindex="0">
+          <div class="section-heading flower-heading">
+            <span class="selection flower-limit">Up to 12 stems</span>
+            <button class="group-action" id="clear-bouquet" type="button">Clear bouquet</button>
+          </div>
+          <details class="bloom-editor" id="bloom-editor">
+            <summary>Edit a bloom</summary>
+            <div class="group-body">
+              <div class="weight-target">
+                <label for="bloom-picker">Stem</label>
+                <select id="bloom-picker"></select>
+              </div>
+              <p class="group-help" id="bloom-help">Select a bloom in the preview or choose a stem here.</p>
+              <div class="bloom-tools" id="bloom-tools" hidden>
+                <p class="bloom-color-label" id="bloom-color-label">Flower color</p>
+                <div class="palette" id="bloom-palette" role="group" aria-labelledby="bloom-color-label"></div>
+                <p class="bloom-position-label" id="bloom-position-label">Move bloom</p>
+                <div class="bloom-positions" role="group" aria-labelledby="bloom-position-label">
+                  <button class="group-action" type="button" data-nudge="left">Left</button>
+                  <button class="group-action" type="button" data-nudge="up">Up</button>
+                  <button class="group-action" type="button" data-nudge="right">Right</button>
+                  <button class="group-action" type="button" data-nudge="back">Backward</button>
+                  <button class="group-action" type="button" data-nudge="down">Down</button>
+                  <button class="group-action" type="button" data-nudge="forward">Forward</button>
+                </div>
+                <div class="bloom-actions">
+                  <button class="group-action" id="reset-bloom" type="button">Reset position</button>
+                  <button class="group-action group-action-emphasis" id="focus-bloom" type="button">Focus bloom</button>
+                </div>
+              </div>
+            </div>
+          </details>
+          <div class="flower-list" id="flower-list"></div>
+          <details class="stem-group">
+            <summary>Group stems</summary>
+            <div class="group-body">
+              <div class="group-toolbar">
+                <label for="group-picker" class="visually-hidden">Active stem group</label>
+                <select id="group-picker"></select>
+                <button class="group-action group-action-emphasis" id="new-group" type="button">New group</button>
+              </div>
+              <p class="group-help" id="group-empty" hidden>Create a group to cluster stems.</p>
+              <div id="group-editor">
+                <div class="group-actions">
+                  <button class="group-action" id="rename-group" type="button" aria-controls="group-rename-form" aria-expanded="false">Rename</button>
+                  <button class="group-action" id="delete-group" type="button" title="Return this group’s stems to their original positions">Delete group</button>
+                </div>
+                <form class="rename-form" id="group-rename-form" hidden>
+                  <label class="visually-hidden" for="group-name">Group name</label>
+                  <input id="group-name" type="text" maxlength="32" required>
+                  <button class="group-action group-action-emphasis" type="submit">Save</button>
+                  <button class="group-action" id="cancel-rename" type="button">Cancel</button>
+                </form>
+                <p class="group-help" id="group-help">Select two or more stems to move them closer together.</p>
+                <div class="group-list" id="group-list" role="group" aria-label="Stems to group" aria-describedby="group-help"></div>
+                <div class="section-heading">
+                  <label class="group-label" for="group-amount">Group spacing</label>
+                  <output class="selection" id="group-count" aria-live="polite">0 selected</output>
+                </div>
+                <input class="spacing-range" id="group-amount" type="range" min="0" max="100" step="5" value="65" aria-valuetext="Grouping strength 65%" disabled>
+                <div class="spacing-labels" aria-hidden="true"><span>Original</span><span>Closest</span></div>
+              </div>
+            </div>
+          </details>
+        </div>
+        <div class="control-panel" id="finishing-panel" role="tabpanel" aria-labelledby="finishing-tab" tabindex="0" hidden>
+          <section class="control-section" aria-labelledby="paper-title">
+            <div class="section-heading"><h2 id="paper-title">Wrapping paper</h2><span class="selection" id="paper-name"></span></div>
+            <div class="palette" id="paper-palette" role="group" aria-label="Wrapping paper color"></div>
+          </section>
+          <section class="control-section" aria-labelledby="ribbon-title">
+            <div class="section-heading"><h2 id="ribbon-title">Ribbon</h2><span class="selection" id="ribbon-name"></span></div>
+            <div class="palette" id="ribbon-palette" role="group" aria-label="Ribbon color"></div>
+            <div class="ribbon-styles" role="group" aria-label="Ribbon style">
+              <button type="button" data-style="bow" aria-pressed="true"><span aria-hidden="true">(&gt;&lt;)</span> Bow</button>
+              <button type="button" data-style="tie" aria-pressed="false"><span aria-hidden="true">=x=</span> Simple tie</button>
+            </div>
+          </section>
+          <section class="control-section" aria-labelledby="spacing-title">
+            <div class="section-heading">
+              <h2 id="spacing-title"><label for="spacing">Character spacing</label></h2>
+              <output class="selection" id="spacing-value" for="spacing" aria-hidden="true">Default</output>
+            </div>
+            <input class="spacing-range" id="spacing" type="range" min="-3" max="3" step="1" value="0" aria-valuetext="Default">
+            <div class="spacing-labels" aria-hidden="true"><span>Tight</span><span>Airy</span></div>
+          </section>
+          <section class="control-section" aria-labelledby="weight-title">
+            <div class="section-heading">
+              <h2 id="weight-title"><label for="stroke-weight">Stroke weight</label></h2>
+              <output class="selection" id="weight-value" for="stroke-weight" aria-hidden="true">Strong</output>
+            </div>
+            <div class="weight-target">
+              <label for="weight-element">Element</label>
+              <select id="weight-element">
+                <option value="paper" selected>Paper</option>
+                <option value="ribbon">Ribbon</option>
+                <option value="stems">Stems &amp; leaves</option>
+                <option value="flowers">Flowers</option>
+              </select>
+            </div>
+            <input class="spacing-range" id="stroke-weight" type="range" min="0" max="4" step="1" value="3" aria-valuetext="Strong">
+            <div class="spacing-labels" aria-hidden="true"><span>Fine</span><span>Bold</span></div>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+<script>
+(() => {
+  "use strict";
+
+  const flowers = {
+    rose: {
+      name: "Rose", plural: "roses", color: "#a13b59", edge: "#651e38",
+      icon: [" .---. ", "(((@)))", " '.)'  ", "  \\|/  ", "   |   "],
+    },
+    tulip: {
+      name: "Tulip", plural: "tulips", color: "#b65b46", edge: "#813127",
+      icon: ["\\_/\\_/","( 01 )"," \\__/ ","  |/  ","  |   "],
+    },
+    daisy: {
+      name: "Daisy", plural: "daisies", color: "#a47a28", edge: "#694713",
+      icon: ["  * *  "," *\\|/* ","*-(0)-*"," */|\\* ","   |   "],
+    },
+    lavender: {
+      name: "Lavender", plural: "lavender stems", color: "#80659a", edge: "#49335f",
+      icon: ["  *  ", " (0) ", "0\\|/0", " *|* ", "  |  "],
+    },
+    sunflower: {
+      name: "Sunflower", plural: "sunflowers", color: "#b37519", edge: "#5f351c",
+      icon: [" \\ | / ", "-(0@0)-", "-(@0@)-", " / | \\ ", "   |   "],
+    },
+    calla: {
+      name: "Calla lily", plural: "calla lilies", color: "#a38e98", edge: "#694963",
+      icon: ["     /~", "  .~// ", " ( 1/  ", "  \\_/  ", "   |   "],
+    },
+    orchid: {
+      name: "Orchid", plural: "orchids", color: "#af6293", edge: "#772852",
+      icon: ["   ()   ", ".~(  )~.", "(  )0( )", " '~{*}~'", "    |   "],
+    },
+    breath: {
+      name: "Baby’s breath", plural: "baby’s breath stems", color: "#9b8765", edge: "#705439",
+      icon: [" .*.  * ", "   \\/*.*", "*.* | / ", "  \\ |/  ", "   \\|   "],
+    },
+  };
+
+  const materials = {
+    paper: {
+      label: "wrapping paper",
+      colors: [["Rosewater", "#c78388"], ["Kraft", "#b38b61"], ["Sage", "#829b78"], ["Wisteria", "#a993ba"], ["Oat", "#c3b691"]],
+    },
+    ribbon: {
+      label: "ribbon",
+      colors: [["Burgundy", "#803d54"], ["Forest", "#345d49"], ["Copper", "#ab5835"], ["Plum", "#674d81"], ["Slate", "#476078"]],
+    },
+  };
+
+  const viewWidth = 684;
+  const viewHeight = 519;
+  const sharpScale = 3;
+  const motionScale = 1;
+  const paperBackground = "#f7f3e9";
+  const foliage = { stem: "#6d7d64", leaf: "#7d8a70", soft: "#939d84" };
+  let model = [];
+  const plot = document.querySelector("#bouquet");
+  const context = plot.getContext("2d");
+  const preview = document.querySelector(".preview");
+  const controls = document.querySelector(".controls");
+  const controlTabs = [...document.querySelectorAll(".control-tab")];
+  const flowerList = document.querySelector("#flower-list");
+  const clearBouquet = document.querySelector("#clear-bouquet");
+  const stemCount = document.querySelector("#stem-count");
+  const download = document.querySelector("#download");
+  const empty = document.querySelector("#empty");
+  const notice = document.querySelector("#notice");
+  const bloomEditor = document.querySelector("#bloom-editor");
+  const bloomPicker = document.querySelector("#bloom-picker");
+  const bloomTools = document.querySelector("#bloom-tools");
+  const bloomHelp = document.querySelector("#bloom-help");
+  const bloomPalette = document.querySelector("#bloom-palette");
+  const bloomHighlight = document.querySelector("#bloom-highlight");
+  const transparentPng = document.querySelector("#transparent-png");
+  const fileInput = document.querySelector("#bouquet-file");
+  const undoButton = document.querySelector("#undo");
+  const redoButton = document.querySelector("#redo");
+  const saveBouquet = document.querySelector("#save-bouquet");
+  const openBouquet = document.querySelector("#open-bouquet");
+  let selectedStemId = null;
+  let bloomPickerKey = "";
+  const spacing = document.querySelector("#spacing");
+  const spacingValue = document.querySelector("#spacing-value");
+  const spacingNames = ["Tightest", "Tighter", "Tight", "Default", "Airy", "Airier", "Airiest"];
+  const weightElement = document.querySelector("#weight-element");
+  const weightSlider = document.querySelector("#stroke-weight");
+  const weightValue = document.querySelector("#weight-value");
+  const weightNames = ["Fine", "Light", "Standard", "Strong", "Bold"];
+  const groupList = document.querySelector("#group-list");
+  const groupCount = document.querySelector("#group-count");
+  const groupAmount = document.querySelector("#group-amount");
+  const groupHelp = document.querySelector("#group-help");
+  const groupPicker = document.querySelector("#group-picker");
+  const groupEditor = document.querySelector("#group-editor");
+  const groupEmpty = document.querySelector("#group-empty");
+  const newGroup = document.querySelector("#new-group");
+  const renameGroup = document.querySelector("#rename-group");
+  const deleteGroup = document.querySelector("#delete-group");
+  const renameForm = document.querySelector("#group-rename-form");
+  const groupName = document.querySelector("#group-name");
+  const cancelRename = document.querySelector("#cancel-rename");
+  let stemId = 0;
+  let nextGroupId = 2;
+  let groupPickerKey = "";
+  let groupListKey = "";
+  const styleButtons = [...document.querySelectorAll("[data-style]")];
+  const flowerControls = new Map();
+  const materialControls = {};
+  let noticeTimer;
+  const state = {
+    stems: ["rose", "daisy", "lavender", "tulip", "rose"].map(makeStem),
+    paper: { name: materials.paper.colors[0][0], color: materials.paper.colors[0][1] },
+    ribbon: { name: materials.ribbon.colors[0][0], color: materials.ribbon.colors[0][1] },
+    style: "bow",
+    spacing: 0,
+    transparent: false,
+    weights: { paper: 3, ribbon: 2, stems: 2, flowers: 2 },
+    groups: new Map([[1, { id: 1, name: "Group 1", amount: 65 }]]),
+    activeGroupId: 1,
+  };
+  const undoStack = [];
+  const redoStack = [];
+  let currentDesign = "";
+  let sliderGesture = null;
+
+  plot.width = viewWidth * sharpScale;
+  plot.height = viewHeight * sharpScale;
+  const typeface = getComputedStyle(plot).getPropertyValue("--mono").trim();
+
+  function create(tag, className, content) {
+    const element = document.createElement(tag);
+    if (className) element.className = className;
+    if (content !== undefined) element.textContent = content;
+    return element;
+  }
+
+  function selectControlTab(selected) {
+    for (const tab of controlTabs) {
+      const active = tab === selected;
+      tab.setAttribute("aria-selected", String(active));
+      tab.tabIndex = active ? 0 : -1;
+      document.getElementById(tab.getAttribute("aria-controls")).hidden = !active;
+    }
+  }
+
+  for (const [index, tab] of controlTabs.entries()) {
+    tab.addEventListener("click", () => selectControlTab(tab));
+    tab.addEventListener("keydown", event => {
+      const last = controlTabs.length - 1;
+      let next;
+      if (event.key === "Home") next = 0;
+      else if (event.key === "End") next = last;
+      else if (event.key === "ArrowRight") next = index === last ? 0 : index + 1;
+      else if (event.key === "ArrowLeft") next = index === 0 ? last : index - 1;
+      else return;
+      event.preventDefault();
+      selectControlTab(controlTabs[next]);
+      controlTabs[next].focus({ preventScroll: true });
+    });
+  }
+  new ResizeObserver(() => controls.style.setProperty("--preview-height", preview.offsetHeight + "px")).observe(preview);
+
+  function makeStem(kind) {
+    return { kind, id: ++stemId, groupId: null, offset: [0, 0, 0], color: null };
+  }
+
+  function namedStems() {
+    const totals = new Map();
+    const seen = new Map();
+    for (const { kind } of state.stems) totals.set(kind, (totals.get(kind) || 0) + 1);
+    return state.stems.map(stem => {
+      const sequence = (seen.get(stem.kind) || 0) + 1;
+      seen.set(stem.kind, sequence);
+      const name = flowers[stem.kind].name + (totals.get(stem.kind) > 1 ? " " + sequence : "");
+      return { stem, name };
+    });
+  }
+
+  function selectedStem() {
+    return state.stems.find(stem => stem.id === selectedStemId);
+  }
+
+  const bloomSwatches = [
+    ["Original", null], ["Burgundy", "#9f3254"], ["Blush", "#d68396"], ["Marigold", "#c18a29"],
+    ["Iris", "#7860a2"], ["Cornflower", "#557fa9"],
+  ];
+  const bloomColorButtons = [];
+  const customBloomLabel = create("label", "custom-color");
+  const customBloomInput = create("input");
+  customBloomInput.type = "color";
+  customBloomInput.setAttribute("aria-label", "Custom flower color");
+  customBloomLabel.title = "Custom flower color";
+  customBloomLabel.append(customBloomInput);
+  for (const [name, color] of bloomSwatches) {
+    const button = create("button", "swatch");
+    button.type = "button";
+    button.title = name;
+    button.setAttribute("aria-label", name + " flower color");
+    if (color) button.style.setProperty("--swatch", color);
+    button.addEventListener("click", () => changeBloomColor(color));
+    bloomColorButtons.push({ button, color });
+    bloomPalette.append(button);
+  }
+  bloomPalette.append(customBloomLabel);
+  customBloomInput.addEventListener("input", () => changeBloomColor(customBloomInput.value));
+  customBloomInput.addEventListener("change", () => changeBloomColor(customBloomInput.value));
+
+  function updateBloomEditor() {
+    const stems = namedStems().map(({ stem, name }) => {
+      const groupName = state.groups.get(stem.groupId)?.name;
+      return [stem.id, groupName ? name + " · " + groupName : name];
+    });
+    const key = JSON.stringify(stems);
+    if (key !== bloomPickerKey) {
+      const options = stems.map(([id, name]) => {
+        const option = create("option", "", name);
+        option.value = id;
+        return option;
+      });
+      const emptyOption = create("option", "", "Choose a bloom");
+      emptyOption.value = "";
+      bloomPicker.replaceChildren(emptyOption, ...options);
+      bloomPickerKey = key;
+    }
+    const stem = selectedStem();
+    if (!stem) selectedStemId = null;
+    bloomPicker.disabled = !stems.length;
+    bloomPicker.value = stem?.id ?? "";
+    bloomTools.hidden = !stem;
+    bloomHelp.hidden = Boolean(stem);
+    bloomHelp.textContent = stems.length ? "Select a bloom in the preview or choose a stem here." : "Add a stem to start editing.";
+    if (!stem) return;
+    const baseColor = flowers[stem.kind].color;
+    bloomColorButtons[0].button.style.setProperty("--swatch", baseColor);
+    for (const { button, color } of bloomColorButtons) button.setAttribute("aria-pressed", String(stem.color === color));
+    const isCustom = Boolean(stem.color) && !bloomSwatches.some(([, color]) => stem.color === color);
+    customBloomLabel.dataset.selected = isCustom;
+    customBloomInput.value = stem.color || baseColor;
+    customBloomLabel.style.setProperty("--swatch", isCustom ? stem.color : "#f1ebdf");
+    if (isCustom) {
+      const [r, g, b] = rgb(stem.color);
+      customBloomLabel.style.setProperty("--swatch-ink", .299 * r + .587 * g + .114 * b > 145 ? "#252e25" : "#fffaf0");
+    } else customBloomLabel.style.removeProperty("--swatch-ink");
+  }
+
+  function selectBloom(id, reveal = false) {
+    selectedStemId = id;
+    if (id && reveal) {
+      selectControlTab(controlTabs[0]);
+      bloomEditor.open = true;
+    }
+    updateBloomEditor();
+    updateBloomMarker();
+  }
+
+  function changeBloomColor(color) {
+    const stem = selectedStem();
+    if (!stem || stem.color === color) return;
+    stem.color = color;
+    updateBloomEditor();
+    requestEditPreview();
+    recordEdit();
+  }
+
+  bloomPicker.addEventListener("change", () => selectBloom(Number(bloomPicker.value) || null));
+
+  function makeFlowerMenu() {
+    for (const [kind, flower] of Object.entries(flowers)) {
+      const card = create("div", "flower-card");
+      card.setAttribute("role", "group");
+      card.setAttribute("aria-label", flower.name);
+      const art = create("pre", "flower-art", flower.icon.join("\n"));
+      art.style.color = flower.edge;
+      art.setAttribute("aria-hidden", "true");
+      const row = create("div", "flower-row");
+      const stepper = create("div", "stepper");
+      const remove = create("button", "remove", "−");
+      const add = create("button", "add", "+");
+      const count = create("span", "quantity");
+      remove.type = add.type = "button";
+      remove.setAttribute("aria-label", "Remove one " + flower.name.toLowerCase() + " stem");
+      add.setAttribute("aria-label", "Add one " + flower.name.toLowerCase() + " stem");
+      remove.addEventListener("click", () => {
+        const index = state.stems.findLastIndex(stem => stem.kind === kind);
+        if (index >= 0) {
+          state.stems.splice(index, 1);
+          update();
+          recordEdit();
+        }
+      });
+      add.addEventListener("click", () => {
+        if (state.stems.length < 12) {
+          state.stems.push(makeStem(kind));
+          update();
+          recordEdit();
+        }
+      });
+      stepper.append(remove, count, add);
+      row.append(create("span", "flower-name", flower.name), stepper);
+      card.append(art, row);
+      flowerList.append(card);
+      flowerControls.set(kind, { card, count, remove, add });
+    }
+  }
+
+  function syncGroupSelection(group) {
+    const count = state.stems.filter(stem => stem.groupId === group.id).length;
+    groupCount.value = count + " selected";
+    groupAmount.disabled = count < 2;
+    groupAmount.value = group.amount;
+    groupAmount.setAttribute("aria-valuetext", group.amount ? "Grouping strength " + group.amount + "%" : "Original");
+  }
+
+  function assignStem(stem, groupId) {
+    const movesBlooms = [stem.groupId, groupId].some(id =>
+      state.groups.get(id)?.amount && state.stems.some(other => other !== stem && other.groupId === id));
+    stem.groupId = groupId;
+    updateGroupMenu();
+    updateBloomEditor();
+    if (movesBlooms) requestEditPreview();
+    recordEdit();
+  }
+
+  function updateGroupMenu() {
+    const groups = [...state.groups.values()];
+    const namesKey = JSON.stringify(groups.map(({ id, name }) => [id, name]));
+    const active = state.groups.get(state.activeGroupId);
+    if (groupPickerKey !== namesKey) {
+      const options = groups.map(({ id, name }) => {
+        const option = create("option", "", name);
+        option.value = id;
+        return option;
+      });
+      if (!options.length) options.push(create("option", "", "No groups"));
+      groupPicker.replaceChildren(...options);
+      groupPickerKey = namesKey;
+    }
+    groupPicker.disabled = !active;
+    groupEditor.hidden = !active;
+    groupEmpty.hidden = Boolean(active);
+    if (!active) return;
+    groupPicker.value = active.id;
+    syncGroupSelection(active);
+
+    const rosterKey = JSON.stringify([active.id, namesKey, ...state.stems.map(({ id, groupId }) => [id, groupId])]);
+    if (rosterKey === groupListKey) return;
+    groupListKey = rosterKey;
+    groupHelp.textContent = state.stems.length < 2 ? "Add at least two stems to make a group."
+      : "Select two or more stems to move them closer together.";
+    const focusedStem = groupList.contains(document.activeElement) ? document.activeElement.dataset.stemId : null;
+    const choices = namedStems().map(({ stem, name }) => {
+      const { id, groupId } = stem;
+      if (groupId !== null && groupId !== active.id) {
+        const owner = state.groups.get(groupId);
+        const item = create("div", "stem-assignment");
+        const move = create("button", "group-action", "Move here");
+        move.type = "button";
+        move.dataset.stemId = id;
+        move.setAttribute("aria-label", "Move " + name + " from " + owner.name + " to " + active.name);
+        move.addEventListener("click", () => assignStem(stem, active.id));
+        item.append(create("span", "", name), create("span", "stem-origin", owner.name), move);
+        return item;
+      }
+
+      const label = create("label", "stem-choice");
+      const checkbox = create("input");
+      checkbox.type = "checkbox";
+      checkbox.dataset.stemId = id;
+      checkbox.checked = groupId === active.id;
+      checkbox.addEventListener("change", () => assignStem(stem, checkbox.checked ? active.id : null));
+      label.append(checkbox, create("span", "", name));
+      return label;
+    });
+    groupList.replaceChildren(...choices);
+    if (focusedStem) groupList.querySelector('[data-stem-id="' + focusedStem + '"]')?.focus({ preventScroll: true });
+  }
+
+  function closeGroupRename() {
+    renameForm.hidden = true;
+    renameGroup.setAttribute("aria-expanded", "false");
+    groupName.setCustomValidity("");
+  }
+
+  function groupNameExists(name, exceptId) {
+    return [...state.groups.values()].some(group => group.id !== exceptId && group.name.toLowerCase() === name.toLowerCase());
+  }
+
+  function makePalette(part, material) {
+    const palette = document.querySelector("#" + part + "-palette");
+    const buttons = material.colors.map(([name, color]) => {
+      const button = create("button", "swatch");
+      button.type = "button";
+      button.title = name;
+      button.style.setProperty("--swatch", color);
+      button.setAttribute("aria-label", name + " " + material.label);
+      button.addEventListener("click", () => {
+        state[part] = { name, color };
+        update();
+        recordEdit();
+      });
+      palette.append(button);
+      return { button, name };
+    });
+    const label = create("label", "custom-color");
+    label.title = "Custom " + material.label + " color";
+    const input = create("input");
+    input.type = "color";
+    input.value = state[part].color;
+    input.setAttribute("aria-label", label.title);
+    const setCustomColor = () => {
+      state[part] = { name: "Custom", color: input.value };
+      update();
+      recordEdit();
+    };
+    input.addEventListener("input", setCustomColor);
+    input.addEventListener("change", setCustomColor);
+    label.append(input);
+    palette.append(label);
+    materialControls[part] = { buttons, label, input, name: document.querySelector("#" + part + "-name") };
+  }
+
+  function rgb(hex) {
+    return hex.startsWith("#") ? [1, 3, 5].map(index => parseInt(hex.slice(index, index + 2), 16))
+      : hex.slice(4, -1).split(",").map(Number);
+  }
+
+  function mix(first, second, amount) {
+    const target = rgb(second);
+    const channels = rgb(first).map((value, index) => Math.round(value + (target[index] - value) * amount));
+    return "rgb(" + channels.join(",") + ")";
+  }
+
+  function designData() {
+    return {
+      stems: state.stems, groups: [...state.groups.values()], paper: state.paper, ribbon: state.ribbon,
+      style: state.style, spacing: state.spacing, weights: state.weights, transparent: state.transparent,
+    };
+  }
+
+  function syncHistoryButtons() {
+    undoButton.disabled = !undoStack.length;
+    redoButton.disabled = !redoStack.length;
+  }
+
+  function recordEdit(source) {
+    const next = JSON.stringify(designData());
+    if (next === currentDesign) return;
+    if (sliderGesture && sliderGesture.input !== source) sliderGesture = null;
+    const gesture = sliderGesture?.input === source ? sliderGesture : null;
+    if (!gesture?.recorded) {
+      undoStack.push(currentDesign);
+      if (undoStack.length > 100) undoStack.shift();
+      if (gesture) gesture.previousRedo = redoStack.slice();
+      redoStack.length = 0;
+      if (gesture) gesture.recorded = true;
+    }
+    currentDesign = next;
+    syncHistoryButtons();
+  }
+
+  function applyDesign(design, view) {
+    Object.assign(state, design, { groups: new Map(design.groups.map(group => [group.id, group])) });
+    if (!state.groups.has(state.activeGroupId)) state.activeGroupId = state.groups.keys().next().value ?? null;
+    for (const stem of state.stems) stemId = Math.max(stemId, stem.id);
+    for (const id of state.groups.keys()) nextGroupId = Math.max(nextGroupId, id + 1);
+    if (view) {
+      cameraTransition = null;
+      Object.assign(camera, view);
+    }
+    closeGroupRename();
+    syncSpacingSlider();
+    syncWeightSlider();
+    transparentPng.checked = state.transparent;
+    update();
+  }
+
+  function restoreHistory(from, to) {
+    if (!from.length) return;
+    sliderGesture = null;
+    to.push(currentDesign);
+    currentDesign = from.pop();
+    applyDesign(JSON.parse(currentDesign));
+    syncHistoryButtons();
+  }
+
+  function finishSliderGesture(event) {
+    if (sliderGesture?.pointer === event.pointerId) {
+      if (sliderGesture.recorded && undoStack.at(-1) === currentDesign) {
+        undoStack.pop();
+        redoStack.push(...sliderGesture.previousRedo);
+      }
+      sliderGesture = null;
+      syncHistoryButtons();
+    }
+  }
+
+  for (const input of [groupAmount, spacing, weightSlider]) {
+    input.addEventListener("pointerdown", event => {
+      sliderGesture = { input, pointer: event.pointerId, recorded: false };
+    });
+  }
+  window.addEventListener("pointerup", finishSliderGesture);
+  window.addEventListener("pointercancel", finishSliderGesture);
+  undoButton.addEventListener("click", () => restoreHistory(undoStack, redoStack));
+  redoButton.addEventListener("click", () => restoreHistory(redoStack, undoStack));
+  document.addEventListener("keydown", event => {
+    if ((!event.ctrlKey && !event.metaKey) || event.altKey || event.target.isContentEditable
+        || event.target.matches?.("input[type=text], textarea")) return;
+    const key = event.key.toLowerCase();
+    if (key !== "z" && key !== "y") return;
+    event.preventDefault();
+    if (key === "y" || event.shiftKey) restoreHistory(redoStack, undoStack);
+    else restoreHistory(undoStack, redoStack);
+  });
+
+  function downloadBlob(blob, filename) {
+    const link = create("a");
+    const url = URL.createObjectURL(blob);
+    link.href = url;
+    link.download = filename;
+    document.body.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  function readBouquetFile(json) {
+    const data = JSON.parse(json);
+    if (data?.format !== "ascii-florist") throw new Error("Choose an ASCII Florist bouquet JSON file.");
+    if (data.version !== 1) throw new Error("This bouquet file version is unsupported.");
+    const valid = (condition, message) => {
+      if (!condition) throw new Error(message || "The bouquet file contains invalid settings.");
+    };
+    const inRange = (value, min, max) => Number.isFinite(value) && value >= min && value <= max;
+    const integer = (value, min, max) => Number.isInteger(value) && inRange(value, min, max);
+    const color = value => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value);
+    const design = data.design;
+    valid(design && Array.isArray(design.stems) && design.stems.length <= 12 && Array.isArray(design.groups));
+    const groupIds = new Set();
+    const names = new Set();
+    const groups = design.groups.map(group => {
+      valid(group && integer(group.id, 1, 1e9) && !groupIds.has(group.id)
+        && typeof group.name === "string" && group.name.trim() === group.name && group.name.length > 0
+        && group.name.length <= 32 && !names.has(group.name.toLowerCase())
+        && integer(group.amount, 0, 100) && group.amount % 5 === 0, "The bouquet file contains an invalid stem group.");
+      groupIds.add(group.id);
+      names.add(group.name.toLowerCase());
+      return { id: group.id, name: group.name, amount: group.amount };
+    });
+    const stemIds = new Set();
+    const stems = design.stems.map(stem => {
+      valid(stem && integer(stem.id, 1, 1e9) && !stemIds.has(stem.id) && Object.hasOwn(flowers, stem.kind)
+        && (stem.groupId === null || groupIds.has(stem.groupId))
+        && (stem.color === null || color(stem.color))
+        && Array.isArray(stem.offset) && stem.offset.length === 3
+        && stem.offset.every((value, index) => inRange(value, -bloomOffsetLimit[index], bloomOffsetLimit[index])),
+      "The bouquet file contains an invalid stem.");
+      stemIds.add(stem.id);
+      return { kind: stem.kind, id: stem.id, groupId: stem.groupId, offset: stem.offset, color: stem.color?.toLowerCase() ?? null };
+    });
+    const finish = part => {
+      const material = design[part];
+      valid(material && color(material.color) && (material.name === "Custom"
+        || materials[part].colors.some(([name, hex]) => name === material.name && hex === material.color.toLowerCase())));
+      return { name: material.name, color: material.color.toLowerCase() };
+    };
+    const weights = {};
+    for (const element of Object.keys(state.weights)) {
+      const weight = design.weights?.[element];
+      valid(integer(weight, 0, 4));
+      weights[element] = weight;
+    }
+    valid((design.style === "bow" || design.style === "tie") && integer(design.spacing, -3, 3)
+      && typeof design.transparent === "boolean");
+    const view = data.camera;
+    valid(view && inRange(view.yaw, -4 * Math.PI, 4 * Math.PI) && inRange(view.pitch, -Math.PI / 2, Math.PI / 2)
+      && inRange(view.zoom, .1, 2.05) && inRange(view.offsetX, -viewWidth * 4, viewWidth * 4)
+      && inRange(view.offsetY, -viewHeight * 4, viewHeight * 4), "The bouquet file contains an invalid camera view.");
+    return {
+      design: { stems, groups, paper: finish("paper"), ribbon: finish("ribbon"),
+        style: design.style, spacing: design.spacing, weights, transparent: design.transparent },
+      view: { yaw: view.yaw, pitch: view.pitch, zoom: view.zoom, offsetX: view.offsetX, offsetY: view.offsetY },
+    };
+  }
+
+  saveBouquet.addEventListener("click", () => {
+    const file = { format: "ascii-florist", version: 1, design: designData(), camera: { ...camera } };
+    downloadBlob(new Blob([JSON.stringify(file, null, 2)], { type: "application/json" }), "ascii-florist-bouquet.json");
+  });
+  openBouquet.addEventListener("click", () => fileInput.click());
+  let openSequence = 0;
+  fileInput.addEventListener("change", async () => {
+    const file = fileInput.files[0];
+    fileInput.value = "";
+    if (!file) return;
+    const sequence = ++openSequence;
+    try {
+      if (file.size > 1024 * 1024) throw new Error("Choose a bouquet file smaller than 1 MB.");
+      const restored = readBouquetFile(await file.text());
+      if (sequence !== openSequence) return;
+      selectedStemId = null;
+      applyDesign(restored.design, restored.view);
+      recordEdit();
+      showNotice("Bouquet opened.");
+    } catch (error) {
+      if (sequence === openSequence) showNotice(error instanceof SyntaxError ? "This bouquet file is not valid JSON." : error.message);
+    }
+  });
+
+  const tau = 2 * Math.PI;
+  const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
+  const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+  const times = (vector, factor) => vector.map(value => value * factor);
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const unit = vector => times(vector, 1 / (Math.hypot(...vector) || 1));
+  const interpolate = (a, b, t) => add(times(a, 1 - t), times(b, t));
+  const vertical = [0, 1, 0];
+  const light = unit([-2, 3, 4]);
+  const defaultView = { yaw: .47, pitch: .19, zoom: .90, offsetX: 0, offsetY: 0 };
+  const camera = { ...defaultView };
+  const resetView = document.querySelector("#reset-view");
+  const bestView = document.querySelector("#best-view");
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+  let cameraTransition = null;
+  const pointers = new Map();
+  let drawFrame = 0;
+  let wheelEnd = 0;
+  let editEnd = 0;
+  let sceneDirty = true;
+  let weightsDirty = true;
+  let previewScale = sharpScale;
+  let stemGeometry = [];
+  let arrangementKey = "";
+  const bloomRegions = [];
+  let ribbonStart = 0;
+  const glyphProjections = [];
+  const visible = [];
+  const paperVertices = [];
+  const paperPanels = [];
+  let paperProjections = [];
+  const depthWidth = Math.ceil(viewWidth / 2);
+  const depthHeight = Math.ceil(viewHeight / 2);
+  const paperDepth = new Float32Array(depthWidth * depthHeight);
+  const spriteWidth = 44;
+  const spriteHeight = 64;
+  const spriteFontSize = 56;
+  const glyphFontSize = 100;
+  const glyphStyles = [[400, 0], [400, 1.15], [700, 0], [700, 1.45], [700, 2.9], [700, 4.15]]
+    .map(([weight, outline]) => ({
+      font: weight + " " + glyphFontSize + "px " + typeface,
+      spriteFont: weight + " " + spriteFontSize + "px " + typeface,
+      outline,
+    }));
+  const spriteCanvas = create("canvas");
+  spriteCanvas.width = spriteWidth;
+  spriteCanvas.height = spriteHeight;
+  const spriteContext = spriteCanvas.getContext("2d", { willReadFrequently: true });
+  spriteContext.textAlign = "center";
+  spriteContext.textBaseline = "middle";
+  spriteContext.lineJoin = "round";
+  const sprites = new Map();
+  const motionWidth = viewWidth * motionScale;
+  const motionHeight = viewHeight * motionScale;
+  const motionImage = context.createImageData(motionWidth, motionHeight);
+  const motionBackground = new Uint8ClampedArray(motionImage.data.length);
+  const [backgroundRed, backgroundGreen, backgroundBlue] = rgb(paperBackground);
+  for (let i = 0; i < motionBackground.length; i += 4) {
+    motionBackground[i] = backgroundRed;
+    motionBackground[i + 1] = backgroundGreen;
+    motionBackground[i + 2] = backgroundBlue;
+    motionBackground[i + 3] = 255;
+  }
+
+  function glyphSprite(mark, styleIndex) {
+    const key = styleIndex + ":" + mark;
+    if (sprites.has(key)) return sprites.get(key);
+    const style = glyphStyles[styleIndex];
+    spriteContext.clearRect(0, 0, spriteWidth, spriteHeight);
+    spriteContext.font = style.spriteFont;
+    if (style.outline) {
+      spriteContext.lineWidth = style.outline * spriteFontSize / glyphFontSize;
+      spriteContext.strokeText(mark, spriteWidth / 2, spriteHeight / 2);
+    }
+    spriteContext.fillText(mark, spriteWidth / 2, spriteHeight / 2);
+    const { data } = spriteContext.getImageData(0, 0, spriteWidth, spriteHeight);
+    let left = spriteWidth, top = spriteHeight, right = 0, bottom = 0;
+    for (let y = 0; y < spriteHeight; y++) {
+      for (let x = 0; x < spriteWidth; x++) {
+        if (!data[(y * spriteWidth + x) * 4 + 3]) continue;
+        left = Math.min(left, x);
+        right = Math.max(right, x + 1);
+        top = Math.min(top, y);
+        bottom = Math.max(bottom, y + 1);
+      }
+    }
+    const width = right - left;
+    const height = bottom - top;
+    const mask = new Uint8Array(width * height);
+    for (let y = 0; y < height; y++) {
+      for (let x = 0; x < width; x++) {
+        mask[y * width + x] = data[((top + y) * spriteWidth + left + x) * 4 + 3];
+      }
+    }
+    const sprite = { mask, width, height, left: left - spriteWidth / 2, top: top - spriteHeight / 2 };
+    sprites.set(key, sprite);
+    return sprite;
+  }
+
+  // Blend the small cached glyphs into one image during gestures. This avoids
+  // asking the canvas to rasterize and composite thousands of transformed draws.
+  function paintMotionGlyph(item, a, b, c, d, x, y) {
+    const { mask, width, height, left, top } = item.sprite;
+    const determinant = a * d - b * c;
+    if (Math.abs(determinant) < .00001) return;
+    const originX = x + a * left + c * top;
+    const originY = y + b * left + d * top;
+    const dx = a * width, dy = b * width;
+    const ex = c * height, ey = d * height;
+    const minX = Math.max(0, Math.floor(originX + Math.min(0, dx) + Math.min(0, ex)));
+    const minY = Math.max(0, Math.floor(originY + Math.min(0, dy) + Math.min(0, ey)));
+    const maxX = Math.min(motionWidth, Math.ceil(originX + Math.max(0, dx) + Math.max(0, ex)));
+    const maxY = Math.min(motionHeight, Math.ceil(originY + Math.max(0, dy) + Math.max(0, ey)));
+    const stepU = d / determinant;
+    const stepV = -b / determinant;
+    const rowU = -c / determinant;
+    const rowV = a / determinant;
+    const [red, green, blue] = item.channels;
+    const opacity = item.opacity * (256 / 255);
+    const pixels = motionImage.data;
+    const startX = minX + .5 - originX;
+    for (let py = minY; py < maxY; py++) {
+      const startY = py + .5 - originY;
+      let u = startX * stepU + startY * rowU;
+      let v = startX * stepV + startY * rowV;
+      let offset = (py * motionWidth + minX) * 4;
+      for (let px = minX; px < maxX; px++, u += stepU, v += stepV, offset += 4) {
+        if (u < 0 || u >= width || v < 0 || v >= height) continue;
+        const alpha = (mask[(v | 0) * width + (u | 0)] * opacity + .5) | 0;
+        if (!alpha) continue;
+        const remaining = 256 - alpha;
+        pixels[offset] = (red * alpha + pixels[offset] * remaining + 128) >> 8;
+        pixels[offset + 1] = (green * alpha + pixels[offset + 1] * remaining + 128) >> 8;
+        pixels[offset + 2] = (blue * alpha + pixels[offset + 2] * remaining + 128) >> 8;
+      }
+    }
+  }
+
+  // Positions in world space. Each row gives x (left/right), y (height), z (depth).
+  const starterLayout = [
+    [-1.24, 2.22, .32], [-.59, 2.94, -.26], [.54, 2.5, -.34],
+    [1.48, 2.32, .15], [.34, 1.91, .84], [-1.76, 2.56, -.48], [1.5, 2.91, -.70],
+  ];
+  const fullLayout = [
+    [-2.12, 2.15, .10], [-.96, 3.13, -.62], [.25, 2.54, -.97],
+    [2.09, 2.23, .04], [-.74, 2.23, .38], [-2.14, 2.96, -.64],
+    [1.68, 3.04, -.72], [-1.48, 1.62, .79], [1.31, 1.48, 1.06],
+    [.37, 2.11, .55], [1.26, 2.54, -.17], [-.18, 1.49, 1.17],
+  ].map(([x, y, z]) => {
+    // Spread the packed bouquet across the default view while retaining actual depth.
+    const cosine = Math.cos(defaultView.yaw);
+    const sine = Math.sin(defaultView.yaw);
+    return [x * cosine + z * sine, y, z * cosine - x * sine];
+  });
+
+  function bezier(a, b, c, d) {
+    return t => interpolate(interpolate(interpolate(a, b, t), interpolate(b, c, t), t),
+      interpolate(interpolate(b, c, t), interpolate(c, d, t), t), t);
+  }
+
+  function frame(origin, axis, size) {
+    const normal = unit(axis);
+    const across = unit(cross(vertical, normal));
+    const up = cross(normal, across);
+    const point = (x, y, depth) => add(add(add(origin, times(across, x * size)), times(up, y * size)), times(normal, depth * size));
+    const polar = (radius, angle, depth) => point(radius * Math.cos(angle), radius * Math.sin(angle), depth);
+    return { point, polar, across, up, normal };
+  }
+
+  function glyph(output, p, mark, ink, size, right = null, up = null, normal = null, element = "flowers", weightBias = 0) {
+    const opacity = normal ? .74 + .26 * Math.abs(dot(normal, light)) : 1;
+    const channels = rgb(ink);
+    output.push({ p, mark, ink, size, right, up, opacity, channels, element, weightBias });
+  }
+
+  function sampleCount(base, airy = .64, tight = 1.15, minimum = 2) {
+    const spacing = state.spacing;
+    const factor = 1 - spacing / 3 * (spacing < 0 ? tight - 1 : 1 - airy);
+    return Math.max(minimum, Math.round(base * factor));
+  }
+
+  function stroke(output, path, count, marks, ink, size, element = "stems") {
+    // Keep the endpoints and a closer interval along structural curves.
+    count = sampleCount(count, .78, 1.12);
+    for (let index = 0; index <= count; index++) {
+      const t = index / count;
+      const tangent = unit(sub(path(Math.min(1, t + .012)), path(Math.max(0, t - .012))));
+      glyph(output, path(t), marks[index % marks.length], ink, size, null, tangent, null, element);
+    }
+  }
+
+  function sunflower(type, point, polar, color, edge, nudge) {
+    const petalTip = mix(color, edge, .58);
+    for (const [radius, total] of [[.075, 6], [.15, 10], [.23, 15], [.30, 20]]) {
+      const count = sampleCount(total, .62, 1.12);
+      for (let seed = 0; seed < count; seed++) {
+        const theta = tau * seed / count + radius * 17 + nudge * .19;
+        type(polar(radius, theta, .22 - radius * radius * 1.22), seed % 3 ? "0" : "@", edge, .10);
+      }
+    }
+    type(point(0, 0, .238), "@", edge, .185);
+    const steps = sampleCount(5, .60, 1.16, 3);
+    for (let petal = 0; petal < 14; petal++) {
+      const theta = tau * petal / 14 + nudge * .28;
+      const length = .33 + .035 * Math.sin(petal * 7);
+      for (let step = 0; step <= steps; step++) {
+        const t = step / steps;
+        const radius = .285 + length * t;
+        const curl = .12 + Math.sin(t * Math.PI) * .11 - t * (.12 + .07 * Math.sin(petal * 3));
+        type(polar(radius, theta, curl), step === steps ? "^" : step % 2 ? "~" : "-", step === steps ? petalTip : color, .137);
+        if (step === Math.round(steps * .4) || step === Math.round(steps * .7)) {
+          const width = .13 * Math.sin(t * Math.PI);
+          type(polar(radius, theta - width, curl - .025), "/", color, .112);
+          type(polar(radius, theta + width, curl - .025), "\\", color, .112);
+        }
+      }
+    }
+  }
+
+  function callaLily(output, basis, color, edge, scale) {
+    const { point, polar, across, up, normal } = basis;
+    const mouth = (theta, t) => {
+      const bend = Math.sin(theta);
+      const rim = .33 + .30 * Math.max(0, bend) ** 1.65 + .17 * Math.min(0, bend);
+      const flare = .08 + (.30 + .045 * Math.cos(theta + .45)) * t ** 1.42;
+      return add(polar(flare, theta, -.19 + t * (rim + .19)), times(across, t * t * .10 * scale));
+    };
+    const rows = sampleCount(9, .64, 1.15, 6);
+    for (let row = 0; row <= rows; row++) {
+      const t = row / rows;
+      // A curled, asymmetric sheet opens toward the low side of the rim.
+      const count = sampleCount(Math.round(7 + 23 * t), .69, 1.08);
+      for (let col = 0; col <= count; col++) {
+        const theta = -.98 + 5.79 * col / count + .33 * (1 - t);
+        const acrossRim = unit(sub(mouth(theta + .015, t), mouth(theta - .015, t)));
+        const rise = unit(sub(mouth(theta, t + .015), mouth(theta, Math.max(0, t - .015))));
+        const seam = col === 0 || col === count || row === rows;
+        const mark = seam ? (row === rows && col % 3 === 0 ? "~" : col % 2 ? "/" : "\\")
+          : col % 4 < 2 ? "/" : col % 4 === 2 ? "\\" : ".";
+        glyph(output, mouth(theta, t), mark, seam ? edge : color, (seam ? .139 : .115) * scale,
+          acrossRim, rise, unit(cross(acrossRim, rise)));
+      }
+    }
+    stroke(output, t => point(-.025 + t * .055, 0, -.13 + t * .46), 8, "|1", "#946426", .128 * scale, "flowers");
+    glyph(output, point(.03, 0, .355), "0", "#75481c", .187 * scale, across, normal, up);
+  }
+
+  function orchid(type, point, color, edge, nudge) {
+    const petals = [[.13, .54, .24], [Math.PI - .14, .56, .24], [Math.PI / 2, .57, .142],
+      [-.58, .46, .117], [-2.57, .47, .117]];
+    for (const [angle, length, width] of petals) {
+      const theta = angle + nudge * .10;
+      const cosine = Math.cos(theta);
+      const sine = Math.sin(theta);
+      const rows = sampleCount(6, .66, 1.16, 4);
+      for (let row = 1; row <= rows; row++) {
+        const t = row / rows;
+        const spread = width * Math.sin(t * Math.PI) ** .75;
+        const across = row === rows ? 0 : state.spacing >= 2 ? 1 : 2;
+        for (let col = -across; col <= across; col++) {
+          const offset = across ? col / across : 0;
+          const r = .045 + length * t;
+          const depth = .08 + .17 * Math.sin(t * Math.PI) - .13 * t - .10 * offset * offset;
+          const petalEdge = Math.abs(col) === across;
+          type(point(r * cosine - offset * spread * sine, r * sine + offset * spread * cosine, depth),
+            petalEdge ? (col > 0 ? ")" : col < 0 ? "(" : "~") : col ? "." : "~",
+            petalEdge ? edge : color, petalEdge ? .136 : .117);
+        }
+      }
+    }
+    const lipRows = sampleCount(6, .69, 1.16, 4);
+    for (let row = 1; row <= lipRows; row++) {
+      const t = row / lipRows;
+      const halfWidth = .04 + .157 * Math.sin(t * Math.PI * .76);
+      const columns = sampleCount(6, .65, 1.15);
+      for (let col = 0; col <= columns; col++) {
+        const offset = col * 2 / columns - 1;
+        const lift = .15 + .33 * t + .032 * Math.cos(offset * Math.PI * 3) * t;
+        type(point(offset * halfWidth, -.06 - t * .34 + .035 * offset ** 2, lift),
+          row === lipRows || col === 0 || col === columns ? "~" : col % 2 ? "." : "*",
+          row === lipRows ? edge : "#a6456e", .133);
+      }
+    }
+    type(point(0, -.04, .31), "0", "#70421d", .195);
+    type(point(0, .04, .27), "*", "#a87635", .133);
+  }
+
+  function babysBreath(output, basis, color, edge, nudge, scale) {
+    const { point, polar, across, up } = basis;
+    stroke(output, t => point(.035 * t, 0, -.22 + .71 * t), 14, "|", foliage.stem, .111 * scale);
+    function cluster(center, phase) {
+      glyph(output, center, "*", edge, .136 * scale);
+      const count = sampleCount(6, .63, 1.15);
+      for (let seed = 0; seed < count; seed++) {
+        const theta = tau * seed / count + phase;
+        const p = add(center, times(add(times(across, Math.cos(theta)), times(up, Math.sin(theta))), .072 * scale));
+        const height = .033 * (seed % 3) * scale;
+        glyph(output, add(p, [0, height, 0]), seed % 3 ? "." : "*", color, (seed % 3 ? .115 : .105) * scale);
+      }
+    }
+    cluster(point(.035, 0, .51), 0);
+    for (let branch = 0; branch < 6; branch++) {
+      const theta = branch * 2.39996 + nudge * .6;
+      const height = .21 + branch % 3 * .115;
+      const reach = .32 + .13 * Math.sin(branch * 3 + .7);
+      const start = point(0, 0, -.20 + branch * .048);
+      const fork = polar(reach * .70, theta, height * .58);
+      const tip = polar(reach, theta, height);
+      stroke(output, bezier(start, polar(.13, theta, -.05), fork, tip), 9, "|/|", foliage.leaf, .105 * scale);
+      cluster(tip, branch);
+      const sprigTip = polar(reach * .92, theta + .33, height + .11);
+      stroke(output, bezier(fork, interpolate(fork, sprigTip, .24), interpolate(fork, sprigTip, .75), sprigTip),
+        5, "|/", foliage.leaf, .102 * scale);
+      cluster(sprigTip, branch + 2);
+    }
+  }
+
+  function bloomDirection(kind, x, nudge) {
+    if (kind === "tulip" || kind === "calla") return [.14 + x * .15, .93, .45 + .12 * nudge];
+    if (kind === "lavender" || kind === "breath") return [.10 + x * .12, 1, .07 + .05 * nudge];
+    return [.20 + x * .24, .57 + .14 * nudge, .93];
+  }
+
+  function bloom(output, stem, basis, nudge, size) {
+    const { kind } = stem;
+    const color = stem.color || flowers[kind].color;
+    const edge = stem.color ? mix(color, "#2e201c", .49) : flowers[kind].edge;
+    const { point, polar, across, up, normal } = basis;
+    const petalWash = mix(color, paperBackground, .19);
+    const type = (position, mark, ink, height) => glyph(output, position, mark, ink, height * size, across, up, normal);
+
+    if (kind === "sunflower") return sunflower(type, point, polar, color, edge, nudge);
+    if (kind === "calla") return callaLily(output, basis, color, edge, size);
+    if (kind === "orchid") return orchid(type, point, color, edge, nudge);
+    if (kind === "breath") return babysBreath(output, basis, color, edge, nudge, size);
+
+    if (kind === "rose") {
+      // Nested, scalloped petal edges climb out of a rounded calyx and curl back at the tips.
+      const rings = [[.14, .24, 8], [.24, .17, 12], [.35, .10, 17], [.46, .035, 22], [.37, -.085, 16], [.22, -.17, 10]];
+      rings.forEach(([radius, height, total], ring) => {
+        const count = sampleCount(total, .65, 1.14, 4);
+        for (let step = 0; step < count; step++) {
+          const theta = tau * step / count + ring * .28 + nudge * .19;
+          const wave = Math.cos(theta * (ring < 3 ? 3 : 5) + ring);
+          const shape = radius * (1 + wave * .14);
+          const ruffle = height + wave * (.028 + ring * .003);
+          const ink = ring < 2 || ring === 3 ? edge : ring === 4 ? petalWash : color;
+          const char = Math.sin(theta + ring * .3) > 0 ? ")" : "(";
+          type(polar(shape, theta, ruffle), step % 7 === 0 && ring > 1 ? "~" : char, ink, .13);
+        }
+      });
+      type(point(0, 0, .32), "@", edge, .252);
+      return;
+    }
+
+    if (kind === "tulip") {
+      // Six individually cupped petals flare at the rim. The base narrows to the stem.
+      const rows = sampleCount(5, .7, 1.18, 4);
+      for (let petal = 0; petal < 6; petal++) {
+        const theta = tau * petal / 6 + nudge * .25;
+        const alternate = petal % 2 === 0 ? 1 : .89;
+        for (let row = 0; row <= rows; row++) {
+          const t = row / rows;
+          const radius = .12 + .28 * Math.sin(t * 1.42);
+          const width = .19 + .40 * Math.sin(Math.PI * t);
+          for (let column = -2; column <= 2; column++) {
+            const lip = row === rows;
+            if (lip && Math.abs(column) === 2) continue;
+            if (!lip && state.spacing >= 2 && Math.abs(column) === 1 && (state.spacing === 3 || row % 2)) continue;
+            const offset = column / 2;
+            const angle = theta + offset * width;
+            const lift = -.23 + .67 * t * alternate + .11 * (1 - offset * offset) * t * t;
+            const position = polar(radius - .07 * offset * offset * t, angle, lift);
+            const around = add(times(across, -Math.sin(angle)), times(up, Math.cos(angle)));
+            const char = column === -2 ? "/" : column === 2 ? "\\" : lip ? "^" : "()."[Math.abs(column)];
+            const ink = lip || Math.abs(column) === 2 ? edge : column === 0 ? color : petalWash;
+            glyph(output, position, char, ink, (lip ? .151 : .112) * size, around, normal, cross(around, normal));
+          }
+        }
+      }
+      for (let seed = 0; seed < 5; seed++) type(polar(.075, tau * seed / 5, .18), seed % 2 ? "1" : "0", "#70471e", .13);
+      return;
+    }
+
+    if (kind === "daisy") {
+      const steps = sampleCount(5, .60, 1.18, 3);
+      for (let petal = 0; petal < 11; petal++) {
+        const theta = tau * petal / 11 + nudge * .22;
+        const length = .51 + .025 * Math.sin(petal * 2);
+        for (let step = 0; step <= steps; step++) {
+          const t = step / steps;
+          const r = .15 + t * (length - .15);
+          const height = .035 + Math.sin(t * Math.PI) * .077 - t * .085 + Math.sin(petal * 2) * .05 * t;
+          const tip = step === steps;
+          type(polar(r, theta, height), step % 3 === 0 || tip ? "*" : "-", tip ? edge : color, tip ? .15 : .133);
+          if (step === Math.round(steps * .4) || (state.spacing < 2 && step === Math.round(steps * .8))) {
+            for (const side of [-1, 1]) type(polar(r, theta + side * .10, height - .02), "*", color, .096);
+          }
+        }
+      }
+      const seeds = sampleCount(10);
+      for (let seed = 0; seed < seeds; seed++) type(polar(.12, tau * seed / seeds, .09), seed % 2 ? "." : "0", color, .118);
+      type(point(0, 0, .13), "0", edge, .244);
+      return;
+    }
+
+    stroke(output, t => point(.04 * t * t, 0, -.05 + .91 * t), 15, "|", foliage.stem, .145);
+    const seeds = sampleCount(4, .65, 1.16, 3);
+    for (let tier = 0; tier < 7; tier++) {
+      const height = tier * .123;
+      const radius = .22 - tier * .024;
+      for (let sprig = 0; sprig < 4; sprig++) {
+        const theta = tau * sprig / 4 + tier * .71;
+        const around = add(times(across, -Math.sin(theta)), times(up, Math.cos(theta)));
+        const outward = cross(around, normal);
+        for (let seed = 0; seed < seeds; seed++) {
+          const sample = seed * 3 / (seeds - 1);
+          const position = add(polar(radius + Math.sin(sample * 1.4) * .036, theta, height + sample * .024),
+            times(around, (sample - 1.5) * .041 * size));
+          glyph(output, position, "(01*)"[(seed + sprig) % 5], seed % 2 ? edge : color, .14 * size, around, normal, outward);
+        }
+      }
+    }
+  }
+
+  function makeStems() {
+    const output = [];
+    bloomRegions.length = 0;
+    const total = state.stems.length;
+    const layout = total >= 8 ? fullLayout : total >= 4 ? starterLayout : [
+      total === 1 ? [0, 2.65, .07] : [-.94, 2.45, .21], [.72, 2.88, -.27], [.66, 2.04, .65],
+    ];
+    const clusters = new Map();
+    state.stems.forEach(({ groupId }, index) => {
+      if (groupId === null) return;
+      let cluster = clusters.get(groupId);
+      if (!cluster) {
+        cluster = { center: [0, 0, 0], count: 0, amount: 0 };
+        clusters.set(groupId, cluster);
+      }
+      cluster.center = add(cluster.center, layout[index]);
+      cluster.count++;
+    });
+    for (const [id, cluster] of clusters) {
+      cluster.center = times(cluster.center, 1 / cluster.count);
+      if (cluster.count > 1) cluster.amount = state.groups.get(id).amount / 100;
+    }
+    state.stems.forEach((stemRecord, index) => {
+      const { kind, groupId, id, offset } = stemRecord;
+      const original = layout[index];
+      const cluster = clusters.get(groupId);
+      // Each cluster uses the original slots, so repeated edits do not accumulate.
+      const arranged = cluster?.amount
+        ? original.map((value, axis) => value + (cluster.center[axis] - value) * cluster.amount * (axis === 1 ? .42 : .56))
+        : original;
+      const center = add(arranged, offset);
+      const [x, y, z] = center;
+      const root = [.10 * Math.sin(index * 2.4), 0, .10 * Math.cos(index * 2.4)];
+      const stem = bezier(root, [x * .25, y * .31, z * .26], [x * .94, y * .63, z * .95], [x, y - .10, z - .07]);
+      stroke(output, stem, Math.ceil(y * 18), "|||||1", foliage.stem, .153);
+      const tails = bezier(root, [root[0], -.39, root[2]], [root[0] + x * .07, -.69, z * .18],
+        [root[0] + arranged[0] * .13 + .07 * Math.sin(index), -1.09 - .16 * (index % 3), arranged[2] * .24]);
+      stroke(output, tails, 23, "|||||/", foliage.stem, .145);
+
+      const leafTotal = kind === "breath" ? 0 : total <= 5 ? 2 : 1;
+      for (let leaf = 0; leaf < leafTotal; leaf++) {
+        const start = stem(.54 + leaf * .22 + .06 * Math.sin(index * 4));
+        const side = Math.sin(index * 2.8 + leaf * 3 + .7) > 0 ? 1 : -1;
+        const spread = [.52 * side, .40 + leaf * .02, .29 * Math.cos(index + leaf)];
+        const tip = add(start, spread);
+        const middle = interpolate(start, tip, .60);
+        const bend = [.07 * side, .16, .10 * (leaf ? 1 : -1)];
+        const top = add(middle, bend);
+        const bottom = sub(middle, times(bend, .67));
+        stroke(output, bezier(start, top, add(top, times(spread, .2)), tip), 9, "~///", foliage.leaf, .132);
+        stroke(output, bezier(start, bottom, add(bottom, times(spread, .2)), tip), 8, "~\\", foliage.leaf, .118);
+        stroke(output, bezier(start, middle, middle, tip), 6, ".:.", foliage.soft, .111);
+      }
+      const size = total >= 8 ? .89 : 1;
+      const nudge = Math.sin(index * 2.1);
+      const basis = frame(center, bloomDirection(kind, arranged[0], nudge), size);
+      const start = output.length;
+      bloom(output, stemRecord, basis, nudge, size);
+      for (let i = start; i < output.length; i++) {
+        if (output[i].element === "flowers") output[i].stemId = id;
+      }
+      bloomRegions.push({ id, start, end: output.length, normal: basis.normal, kind });
+    });
+    return output;
+  }
+
+  function wrap(output) {
+    const color = state.paper.color;
+    const dark = mix(color, "#352d26", .62);
+    const crease = mix(color, "#57483f", .36);
+    const soft = mix(color, paperBackground, .34);
+    const tint = mix(color, paperBackground, .57);
+    const width = 1.02 + .083 * Math.min(state.stems.length, 10);
+    const upper = (theta, t, overlap) => {
+      const panel = .075 * Math.cos(theta * 5 + .9) + .04 * Math.sin(theta * 9);
+      const radius = .16 + t * (width - .16) + t * (panel + overlap);
+      const rim = 1.43 - .39 * Math.cos(theta - .18) + .15 * Math.sin(theta * 3 - .7);
+      return [Math.sin(theta) * radius, t * rim, Math.cos(theta) * radius * .57];
+    };
+    const skirt = (theta, t, overlap) => {
+      const radius = .14 + t * (.46 + .063 * Math.cos(theta * 5) + overlap);
+      return [Math.sin(theta) * radius, -.03 - t * (.77 + .08 * Math.cos(theta * 3)), Math.cos(theta) * radius * .61];
+    };
+
+    function panel(surface, folds, rows, density) {
+      folds.forEach(([start, end], index) => {
+        const overlap = index === 1 ? .035 : 0;
+        const edgeSamples = 16;
+        const levels = 8;
+        const firstVertex = paperVertices.length;
+        const stride = edgeSamples + 1;
+        for (let row = 0; row <= levels; row++) {
+          const t = row / levels;
+          for (let column = 0; column <= edgeSamples; column++) {
+            paperVertices.push(surface(start + (end - start) * column / edgeSamples + .17 * (1 - t), t, overlap));
+          }
+        }
+        for (let row = 0; row < levels; row++) {
+          for (let column = 0; column < edgeSamples; column++) {
+            const index = firstVertex + row * stride + column;
+            paperPanels.push([index, index + 1, index + stride + 1, index + stride]);
+          }
+        }
+        const sampleRows = sampleCount(rows, .72, 1.10);
+        for (let row = 0; row <= sampleRows; row++) {
+          const t = row / sampleRows;
+          const steps = sampleCount(Math.round((end - start) * density * (.20 + .80 * t)), .68, 1.10, 3);
+          for (let column = 0; column <= steps; column++) {
+            const theta = start + (end - start) * column / steps + .17 * (1 - t);
+            const p = surface(theta, t, overlap);
+            const right = unit(sub(surface(theta + .015, t, overlap), surface(theta - .015, t, overlap)));
+            const up = unit(sub(surface(theta, t + .015, overlap), surface(theta, t - .015, overlap)));
+            const normal = unit(cross(right, up));
+            const ripple = (column * 7 + row * 11 + index * 3) % 13;
+            const atFold = column === 0 || column === steps;
+            const rim = row === sampleRows;
+            const atCrease = row > sampleRows * .22 && column === Math.round(steps * (.27 + .15 * t + (index % 2) * .17));
+            const edge = rim || atFold;
+            const diagonal = index % 2 ? "\\" : "/";
+            const char = rim ? "-~_"[column % 3] : atFold || atCrease ? diagonal : (diagonal + "..:.'..:")[ripple % 9];
+            const ink = edge ? dark : atCrease ? crease : ripple < 4 ? soft : tint;
+            glyph(output, p, char, ink, edge ? .15 : atCrease ? .138 : .127,
+              right, up, normal, "paper", edge || atCrease ? 1 : -1);
+          }
+        }
+      });
+    }
+    panel(upper, [[-.17, 2.18], [2.09, 4.44], [4.33, tau - .07]], 19, 15);
+    panel(skirt, [[-.19, 3.1], [3.0, tau - .10]], 10, 8);
+  }
+
+  function ribbon(output) {
+    const ink = mix(state.ribbon.color, "#30231f", .34);
+    const highlight = mix(state.ribbon.color, paperBackground, .33);
+    const bow = state.style === "bow";
+    const bandRows = bow ? 2 : 4;
+    const bandSteps = sampleCount(24, .72, 1.14);
+    const ribbonMark = (p, mark, size, color = ink, right = null, up = null, normal = null) => {
+      glyph(output, p, mark, color, size, right, up, normal, "ribbon");
+    };
+    for (let row = 0; row < bandRows; row++) {
+      for (let step = 0; step < bandSteps; step++) {
+        const theta = tau * step / bandSteps;
+        const normal = [Math.sin(theta), 0, Math.cos(theta)];
+        ribbonMark([normal[0] * .24, .09 - row * .057, normal[2] * .18], "=", .123, ink,
+          [normal[2], 0, -normal[0]], vertical, normal);
+      }
+    }
+    const knotDepth = bow ? .358 : .275;
+    ribbonMark([0, .05, knotDepth + .015], "X", bow ? .218 : .177);
+    for (const side of [-1, 1]) {
+      ribbonMark([side * .111, .05, knotDepth], side < 0 ? "[" : "]", bow ? .184 : .156);
+    }
+    if (bow) {
+      ribbonMark([0, .147, knotDepth], "-", .162);
+      ribbonMark([0, -.053, knotDepth], "_", .150);
+    }
+
+    for (const side of [-1, 1]) {
+      if (bow) {
+        const rise = side < 0 ? .09 : -.035;
+        const outer = [side * .93, .24 + rise, side < 0 ? .47 : .57];
+        const top = bezier([side * .108, .10, .35], [side * .38, .43 + rise, .54],
+          [side * .93, .56 + rise, .36], outer);
+        const bottom = bezier(outer, [side * .95, -.045 + rise, .61],
+          [side * .47, -.098, .45], [side * .108, .014, .35]);
+        const crease = bezier([side * .16, .028, .37], [side * .48, -.008 + rise, .48],
+          [side * .76, .06 + rise, .57], [side * .85, .225 + rise, outer[2]]);
+        stroke(output, top, 20, "||/||~", ink, .155, "ribbon");
+        stroke(output, bottom, 17, "||\\||", ink, .153, "ribbon");
+        stroke(output, crease, 12, ".:-", highlight, .130, "ribbon");
+      }
+      const length = bow ? (side < 0 ? .58 : .95) : .28;
+      const tailEnd = bow ? (side < 0 ? -.73 : .53) : .40 * side;
+      for (const edge of [-.05, .05]) {
+        const tail = bezier([.05 * side + edge, -.02, knotDepth], [.15 * side + edge, -.15, .39],
+          [tailEnd * .58 + edge, -length * .78, .55], [tailEnd + edge, -length, .36 + side * .14]);
+        stroke(output, tail, Math.round(length * 22), edge < 0 ? "|/||" : "|\\||", ink, .14, "ribbon");
+      }
+      ribbonMark([tailEnd, -length + .045, .36 + side * .14], "v", .119, highlight);
+    }
+  }
+
+  // The paper's empty spaces stay cream, but its folds occlude glyphs behind them.
+  // Rasterize only depth here. The visible artwork is drawn entirely with characters.
+  function recordPaperDepth(project) {
+    paperDepth.fill(0);
+    function triangle(a, b, c) {
+      const area = (b.y - c.y) * (a.x - c.x) + (c.x - b.x) * (a.y - c.y);
+      if (Math.abs(area) < .001) return;
+      const left = Math.max(0, Math.floor(Math.min(a.x, b.x, c.x) / 2));
+      const right = Math.min(depthWidth - 1, Math.floor(Math.max(a.x, b.x, c.x) / 2));
+      const top = Math.max(0, Math.floor(Math.min(a.y, b.y, c.y) / 2));
+      const bottom = Math.min(depthHeight - 1, Math.floor(Math.max(a.y, b.y, c.y) / 2));
+      const ux = (b.y - c.y) / area;
+      const uy = (c.x - b.x) / area;
+      const vx = (c.y - a.y) / area;
+      const vy = (a.x - c.x) / area;
+      for (let y = top; y <= bottom; y++) {
+        for (let x = left; x <= right; x++) {
+          const sx = x * 2 + 1 - c.x;
+          const sy = y * 2 + 1 - c.y;
+          const u = ux * sx + uy * sy;
+          const v = vx * sx + vy * sy;
+          const w = 1 - u - v;
+          if (u < 0 || v < 0 || w < 0) continue;
+          const index = y * depthWidth + x;
+          const factor = u * a.factor + v * b.factor + w * c.factor;
+          if (factor > paperDepth[index]) paperDepth[index] = factor;
+        }
+      }
+    }
+    paperVertices.forEach((point, index) => project(point, paperProjections[index]));
+    for (const panel of paperPanels) {
+      const a = paperProjections[panel[0]];
+      const b = paperProjections[panel[1]];
+      const c = paperProjections[panel[2]];
+      const d = paperProjections[panel[3]];
+      triangle(a, b, c);
+      triangle(a, c, d);
+    }
+  }
+
+  const byDepth = (a, b) => a.depth - b.depth;
+  const cameraDistance = 8;
+
+  function projectionFor({ yaw, pitch, zoom, offsetX, offsetY }) {
+    const sinYaw = Math.sin(yaw);
+    const cosYaw = Math.cos(yaw);
+    const cosPitch = Math.cos(pitch);
+    const forward = [sinYaw * cosPitch, Math.sin(pitch), cosYaw * cosPitch];
+    const right = [cosYaw, 0, -sinYaw];
+    const up = cross(forward, right);
+    const focal = 758 * zoom;
+    const originX = viewWidth / 2 + offsetX * zoom;
+    const originY = viewHeight / 2 + offsetY * zoom;
+    const project = (point, output) => {
+      const [x, y, z] = point;
+      const height = y - 1.13;
+      const depth = x * forward[0] + height * forward[1] + z * forward[2];
+      const factor = focal / (cameraDistance - depth);
+      output.depth = depth;
+      output.factor = factor;
+      output.x = originX + (x * right[0] + z * right[2]) * factor;
+      output.y = originY - (x * up[0] + height * up[1] + z * up[2]) * factor;
+    };
+    return { forward, right, up, focal, project };
+  }
+
+  function hiddenByPaper(x, y, depth, factor, focal) {
+    if (x < 0 || x >= viewWidth || y < 0 || y >= viewHeight) return false;
+    const front = paperDepth[Math.floor(y / 2) * depthWidth + Math.floor(x / 2)];
+    return front > factor && cameraDistance - depth - focal / front > .075;
+  }
+
+  function projectedBounds(project, start, end) {
+    let left = Infinity, right = -Infinity, top = Infinity, bottom = -Infinity, depth = 0;
+    const point = {};
+    for (let i = start; i < end; i++) {
+      const glyph = model[i];
+      project(glyph.p, point);
+      const pad = glyph.size * point.factor * .69;
+      left = Math.min(left, point.x - pad);
+      right = Math.max(right, point.x + pad);
+      top = Math.min(top, point.y - pad);
+      bottom = Math.max(bottom, point.y + pad);
+      depth += point.depth;
+    }
+    return { left, right, top, bottom, depth: depth / (end - start) };
+  }
+
+  const bloomSamples = [
+    [0, 0], [-.72, 0], [.72, 0], [0, -.72], [0, .72],
+    [-.48, -.48], [.48, -.48], [-.48, .48], [.48, .48],
+  ];
+
+  function rateView(yaw, pitch, checkPaper) {
+    const view = { ...defaultView, yaw, pitch, zoom: 1 };
+    const { project, focal, forward } = projectionFor(view);
+    if (checkPaper) recordPaperDepth(project);
+    const heads = bloomRegions.map(region => {
+      const box = projectedBounds(project, region.start, region.end);
+      const facing = dot(region.normal, forward);
+      const spire = region.kind === "lavender" || region.kind === "breath";
+      return {
+        x: (box.left + box.right) / 2, y: (box.top + box.bottom) / 2,
+        rx: (box.right - box.left) / 2, ry: (box.bottom - box.top) / 2,
+        depth: box.depth, detail: spire ? 1 - Math.abs(facing) * .62 : clamp((1 + facing) / 2, 0, 1),
+      };
+    });
+
+    let visibility = 0;
+    let recognizable = 0;
+    let detail = 0;
+    // Sample each head's silhouette against nearer heads and the wrapped paper.
+    for (const head of heads) {
+      let clear = 0;
+      const factor = focal / (cameraDistance - head.depth);
+      for (const [sx, sy] of bloomSamples) {
+        const x = head.x + sx * head.rx;
+        const y = head.y + sy * head.ry;
+        if (checkPaper && hiddenByPaper(x, y, head.depth, factor, focal)) continue;
+        const overlaps = heads.some(other => {
+          if (other.depth <= head.depth + .05) return false;
+          const dx = (x - other.x) / other.rx;
+          const dy = (y - other.y) / other.ry;
+          return dx * dx + dy * dy < 1;
+        });
+        if (!overlaps) clear++;
+      }
+      const fraction = clear / bloomSamples.length;
+      visibility += fraction;
+      recognizable += Math.min(1, fraction / .65);
+      detail += head.detail * fraction;
+    }
+
+    let ribbonVisibility = 0;
+    if (checkPaper) {
+      const point = {};
+      let total = 0;
+      for (let i = ribbonStart; i < model.length; i += 3) {
+        project(model[i].p, point);
+        if (!hiddenByPaper(point.x, point.y, point.depth, point.factor, focal)) ribbonVisibility++;
+        total++;
+      }
+      ribbonVisibility /= total;
+    }
+    const faceWeight = heads.length === 1 ? 1.6 : .43;
+    const bloomScore = (visibility + .38 * recognizable + faceWeight * detail) / heads.length;
+    const wrapperScore = .15 * forward[2] + .05 * (1 - Math.abs(pitch - .24));
+    return { view, score: bloomScore + wrapperScore + .10 * ribbonVisibility };
+  }
+
+  function chooseBestView() {
+    const candidates = [];
+    // Start around the front of the wrap, then check actual paper occlusion on the strongest angles.
+    for (const yaw of [0, -.23, .23, -.47, .47, -.71, .71, -.95, .95, -1.19, 1.19]) {
+      for (const pitch of [.06, .19, .34, .48, .63]) candidates.push(rateView(yaw, pitch, false));
+    }
+    candidates.sort((a, b) => b.score - a.score);
+    let best = { score: -Infinity };
+    for (const { view } of candidates.slice(0, 8)) {
+      const candidate = rateView(view.yaw, view.pitch, true);
+      if (candidate.score > best.score) best = candidate;
+    }
+    const { yaw, pitch } = best.view;
+    for (const x of [-.105, 0, .105]) {
+      for (const y of [-.065, 0, .065]) {
+        if (x === 0 && y === 0) continue;
+        const candidate = rateView(yaw + x, clamp(pitch + y, .04, .68), true);
+        if (candidate.score > best.score) best = candidate;
+      }
+    }
+    const view = best.view;
+    const { left, right, top, bottom } = projectedBounds(projectionFor(view).project, 0, model.length);
+    view.zoom = Math.min(1.85, (viewWidth - 72) / (right - left), (viewHeight - 60) / (bottom - top));
+    view.offsetX = (viewWidth - left - right) / 2;
+    view.offsetY = (viewHeight - top - bottom) / 2;
+    return view;
+  }
+
+  function drawBouquet(context, scale, view = camera, transparent = false) {
+    const { right, up, focal, project } = projectionFor(view);
+    recordPaperDepth(project);
+    visible.length = 0;
+    // Keep hidden glyphs out of the sort and reuse the projection records.
+    for (const entry of glyphProjections) {
+      project(entry.item.p, entry);
+      const { x, y, depth, factor } = entry;
+      const size = factor * entry.item.size;
+      if (x < -size || x > viewWidth + size || y < -size || y > viewHeight + size) continue;
+      if (hiddenByPaper(x, y, depth, factor, focal)) continue;
+      entry.size = size;
+      visible.push(entry);
+    }
+    visible.sort(byDepth);
+
+    const moving = scale === motionScale;
+    let activeFont = "";
+    if (moving) {
+      motionImage.data.set(motionBackground);
+    } else {
+      context.setTransform(scale, 0, 0, scale, 0, 0);
+      if (transparent) context.clearRect(0, 0, viewWidth, viewHeight);
+      else {
+        context.fillStyle = paperBackground;
+        context.fillRect(0, 0, viewWidth, viewHeight);
+      }
+      context.textAlign = "center";
+      context.textBaseline = "middle";
+      context.lineJoin = "round";
+    }
+    for (const entry of visible) {
+      const { item, size, x, y } = entry;
+      let a = 1, b = 0, c = 0, d = 1;
+      if (item.right) {
+        a = dot(item.right, right);
+        b = -dot(item.right, up);
+        c = -dot(item.up, right);
+        d = dot(item.up, up);
+        // Turn the back of each glyph toward the viewer so characters stay readable.
+        if (a * d - b * c < 0) { a = -a; b = -b; }
+        // Leave some weight on grazed edges so the contours stay visible at every angle.
+        a = .82 * a + .18;
+        b *= .82;
+        c *= .82;
+        d = .82 * d + .18;
+      } else if (item.up) {
+        c = -dot(item.up, right);
+        d = dot(item.up, up);
+        if (d < 0) { c = -c; d = -d; }
+        const length = Math.sqrt(c * c + d * d);
+        if (length > .05) {
+          c /= length;
+          d /= length;
+          a = d;
+          b = -c;
+        }
+      }
+      const px = size * scale / (moving ? spriteFontSize : glyphFontSize);
+      if (moving) {
+        paintMotionGlyph(item, a * px, b * px, c * px, d * px, x * scale, y * scale);
+      } else {
+        context.setTransform(a * px, b * px, c * px, d * px, x * scale, y * scale);
+        context.globalAlpha = item.opacity;
+        const { font, outline } = item.glyphStyle;
+        if (font !== activeFont) {
+          context.font = font;
+          activeFont = font;
+        }
+        if (outline) {
+          context.strokeStyle = item.ink;
+          context.lineWidth = outline;
+          context.strokeText(item.mark, 0, 0);
+        }
+        context.fillStyle = item.ink;
+        context.fillText(item.mark, 0, 0);
+      }
+    }
+    if (moving) context.putImageData(motionImage, 0, 0);
+    context.globalAlpha = 1;
+  }
+
+  function rebuildScene() {
+    if (!sceneDirty) return;
+    const stems = state.stems.map(({ id, kind, groupId, offset, color }) =>
+      [id, kind, groupId, state.groups.get(groupId)?.amount, offset, color]);
+    const key = JSON.stringify([state.spacing, stems]);
+    if (key !== arrangementKey) {
+      stemGeometry = makeStems();
+      arrangementKey = key;
+    }
+    model = [...stemGeometry];
+    paperPanels.length = 0;
+    paperVertices.length = 0;
+    if (model.length) {
+      wrap(model);
+      ribbonStart = model.length;
+      ribbon(model);
+    }
+    glyphProjections.length = 0;
+    for (const item of model) glyphProjections.push({ item, x: 0, y: 0, depth: 0, factor: 0, size: 0 });
+    paperProjections = paperVertices.map(() => ({ x: 0, y: 0, depth: 0, factor: 0 }));
+    sceneDirty = false;
+    weightsDirty = true;
+  }
+
+  function prepareScene() {
+    rebuildScene();
+    if (!weightsDirty) return;
+    for (const item of model) {
+      const index = clamp(state.weights[item.element] + item.weightBias, 0, glyphStyles.length - 1);
+      item.glyphStyle = glyphStyles[index];
+      item.sprite = glyphSprite(item.mark, index);
+    }
+    weightsDirty = false;
+  }
+
+  function requestDraw() {
+    if (drawFrame) return;
+    drawFrame = requestAnimationFrame(time => {
+      drawFrame = 0;
+      prepareScene();
+      advanceCamera(time);
+      const nextScale = pointers.size || wheelEnd || editEnd || cameraTransition ? motionScale : sharpScale;
+      if (previewScale !== nextScale) {
+        previewScale = nextScale;
+        plot.width = viewWidth * previewScale;
+        plot.height = viewHeight * previewScale;
+      }
+      drawBouquet(context, previewScale);
+      updateBloomMarker();
+      if (cameraTransition) requestDraw();
+    });
+  }
+
+  function advanceCamera(time) {
+    if (!cameraTransition) return;
+    const { from, to, start, turn } = cameraTransition;
+    const progress = clamp((time - start) / 330, 0, 1);
+    if (progress === 1 || reducedMotion.matches) {
+      Object.assign(camera, to);
+      cameraTransition = null;
+      return;
+    }
+    const t = progress * progress * (3 - 2 * progress);
+    camera.yaw = from.yaw + turn * t;
+    for (const key of ["pitch", "zoom", "offsetX", "offsetY"]) {
+      camera[key] = from[key] + (to[key] - from[key]) * t;
+    }
+  }
+
+  function alignCamera() {
+    prepareScene();
+    if (!bloomRegions.length) return;
+    animateCameraTo(chooseBestView());
+  }
+
+  function animateCameraTo(to) {
+    const from = { ...camera };
+    const turn = Math.atan2(Math.sin(to.yaw - from.yaw), Math.cos(to.yaw - from.yaw));
+    const alreadyAligned = Math.abs(turn) < .00001
+      && ["pitch", "zoom", "offsetX", "offsetY"].every(key => Math.abs(from[key] - to[key]) < .00001);
+    if (reducedMotion.matches || alreadyAligned) {
+      Object.assign(camera, to);
+      cameraTransition = null;
+    } else {
+      cameraTransition = { from, to, turn, start: performance.now() };
+    }
+    requestDraw();
+  }
+
+  function updateBloomMarker() {
+    const region = selectedStemId && bloomRegions.find(bloom => bloom.id === selectedStemId);
+    if (!region) {
+      bloomHighlight.hidden = true;
+      return;
+    }
+    const { left, right, top, bottom } = projectedBounds(projectionFor(camera).project, region.start, region.end);
+    bloomHighlight.hidden = right < 0 || left > viewWidth || bottom < 0 || top > viewHeight;
+    bloomHighlight.style.left = (left + right) / (2 * viewWidth) * 100 + "%";
+    bloomHighlight.style.top = (top + bottom) / (2 * viewHeight) * 100 + "%";
+    bloomHighlight.style.width = (right - left + 12) / viewWidth * 100 + "%";
+    bloomHighlight.style.height = (bottom - top + 12) / viewHeight * 100 + "%";
+  }
+
+  function bloomAt(clientX, clientY, touch) {
+    const bounds = plot.getBoundingClientRect();
+    const x = (clientX - bounds.left) / bounds.width * viewWidth;
+    const y = (clientY - bounds.top) / bounds.height * viewHeight;
+    if (x < 0 || y < 0 || x > viewWidth || y > viewHeight) return null;
+    const radius = (touch ? 12 : 5) * viewWidth / bounds.width;
+    let best = null, score = Infinity;
+    for (let index = visible.length - 1; index >= 0; index--) {
+      const entry = visible[index];
+      if (!entry.item.stemId) continue;
+      const range = radius + entry.size * .42;
+      const distance = (entry.x - x) ** 2 + (entry.y - y) ** 2;
+      if (distance > range ** 2) continue;
+      // Keep nearer glyphs favored where the blooms overlap.
+      const rank = distance / range ** 2 - entry.depth * .095;
+      if (rank < score) {
+        score = rank;
+        best = entry.item.stemId;
+      }
+    }
+    return best;
+  }
+
+  const bloomOffsetLimit = [1.8, 1.15, 1.8];
+  function moveBloom(direction) {
+    const stem = selectedStem();
+    if (!stem) return;
+    const { right } = projectionFor(camera);
+    const front = [Math.sin(camera.yaw), 0, Math.cos(camera.yaw)];
+    const axes = { left: times(right, -1), right, up: vertical, down: times(vertical, -1), forward: front, back: times(front, -1) };
+    stem.offset = add(stem.offset, times(axes[direction], .16)).map((value, axis) =>
+      clamp(value, -bloomOffsetLimit[axis], bloomOffsetLimit[axis]));
+    requestEditPreview();
+    recordEdit();
+  }
+
+  for (const button of document.querySelectorAll("[data-nudge]")) {
+    button.addEventListener("click", () => moveBloom(button.dataset.nudge));
+  }
+  document.querySelector("#reset-bloom").addEventListener("click", () => {
+    const stem = selectedStem();
+    if (!stem || !stem.offset.some(Boolean)) return;
+    stem.offset = [0, 0, 0];
+    requestEditPreview();
+    recordEdit();
+  });
+  document.querySelector("#focus-bloom").addEventListener("click", () => {
+    prepareScene();
+    const region = bloomRegions.find(bloom => bloom.id === selectedStemId);
+    if (!region) return;
+    const view = { ...camera, offsetX: 0, offsetY: 0, zoom: 1 };
+    const { left, right, top, bottom } = projectedBounds(projectionFor(view).project, region.start, region.end);
+    view.zoom = Math.min(2.05, Math.max(camera.zoom, 1.24, 205 / Math.max(right - left, bottom - top)));
+    view.offsetX = (viewWidth - left - right) / 2;
+    view.offsetY = (viewHeight - top - bottom) / 2;
+    animateCameraTo(view);
+  });
+
+  function orbit(x, y) {
+    cameraTransition = null;
+    camera.yaw = (camera.yaw - x) % tau;
+    camera.pitch = clamp(camera.pitch + y, -Math.PI / 2, Math.PI / 2);
+    requestDraw();
+  }
+
+  function zoomBy(factor) {
+    cameraTransition = null;
+    camera.zoom = clamp(camera.zoom * factor, .62, 2.05);
+    requestDraw();
+  }
+
+  function resetCamera() {
+    cameraTransition = null;
+    clearTimeout(wheelEnd);
+    wheelEnd = 0;
+    Object.assign(camera, defaultView);
+    requestDraw();
+  }
+
+  function pointerGap() {
+    const [a, b] = pointers.values();
+    return b ? Math.hypot(b.x - a.x, b.y - a.y) : 0;
+  }
+
+  function requestEditPreview() {
+    sceneDirty = true;
+    requestInteractivePreview();
+  }
+
+  function requestInteractivePreview() {
+    clearTimeout(editEnd);
+    editEnd = setTimeout(() => {
+      editEnd = 0;
+      requestDraw();
+    }, 120);
+    requestDraw();
+  }
+
+  bestView.addEventListener("click", alignCamera);
+  resetView.addEventListener("click", resetCamera);
+  clearBouquet.addEventListener("click", () => {
+    state.stems.length = 0;
+    cameraTransition = null;
+    clearTimeout(noticeTimer);
+    notice.hidden = true;
+    update();
+    recordEdit();
+  });
+
+  groupPicker.addEventListener("change", () => {
+    state.activeGroupId = Number(groupPicker.value);
+    closeGroupRename();
+    updateGroupMenu();
+  });
+  newGroup.addEventListener("click", () => {
+    let id = nextGroupId;
+    while (groupNameExists("Group " + id)) id++;
+    nextGroupId = id + 1;
+    state.groups.set(id, { id, name: "Group " + id, amount: 65 });
+    state.activeGroupId = id;
+    closeGroupRename();
+    updateGroupMenu();
+    groupPicker.focus({ preventScroll: true });
+    recordEdit();
+  });
+  renameGroup.addEventListener("click", () => {
+    const active = state.groups.get(state.activeGroupId);
+    if (!renameForm.hidden) {
+      closeGroupRename();
+      return;
+    }
+    groupName.value = active.name;
+    renameForm.hidden = false;
+    renameGroup.setAttribute("aria-expanded", "true");
+    groupName.focus();
+    groupName.select();
+  });
+  groupName.addEventListener("input", () => groupName.setCustomValidity(""));
+  renameForm.addEventListener("submit", event => {
+    event.preventDefault();
+    const active = state.groups.get(state.activeGroupId);
+    const name = groupName.value.trim();
+    if (!name || groupNameExists(name, active.id)) {
+      groupName.setCustomValidity(name ? "Choose a different name for this group." : "Enter a group name.");
+      groupName.reportValidity();
+      return;
+    }
+    active.name = name;
+    closeGroupRename();
+    updateGroupMenu();
+    updateBloomEditor();
+    renameGroup.focus({ preventScroll: true });
+    recordEdit();
+  });
+  cancelRename.addEventListener("click", () => {
+    closeGroupRename();
+    renameGroup.focus({ preventScroll: true });
+  });
+  renameForm.addEventListener("keydown", event => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      cancelRename.click();
+    }
+  });
+  deleteGroup.addEventListener("click", () => {
+    const id = state.activeGroupId;
+    state.groups.delete(id);
+    for (const stem of state.stems) {
+      if (stem.groupId === id) stem.groupId = null;
+    }
+    state.activeGroupId = state.groups.keys().next().value ?? null;
+    closeGroupRename();
+    updateGroupMenu();
+    updateBloomEditor();
+    (state.activeGroupId === null ? newGroup : groupPicker).focus({ preventScroll: true });
+    requestEditPreview();
+    recordEdit();
+  });
+  groupAmount.addEventListener("input", () => {
+    const active = state.groups.get(state.activeGroupId);
+    if (!active || groupAmount.disabled) return;
+    active.amount = groupAmount.valueAsNumber;
+    groupAmount.setAttribute("aria-valuetext", active.amount ? "Grouping strength " + active.amount + "%" : "Original");
+    requestEditPreview();
+    recordEdit(groupAmount);
+  });
+  function syncSpacingSlider() {
+    if (spacing.valueAsNumber !== state.spacing) spacing.value = state.spacing;
+    const label = spacingNames[state.spacing + 3];
+    spacingValue.textContent = label;
+    spacing.setAttribute("aria-valuetext", label);
+  }
+  spacing.addEventListener("input", () => {
+    state.spacing = spacing.valueAsNumber;
+    syncSpacingSlider();
+    requestEditPreview();
+    recordEdit(spacing);
+  });
+  function syncWeightSlider() {
+    const value = state.weights[weightElement.value];
+    if (weightSlider.valueAsNumber !== value) weightSlider.value = value;
+    weightValue.textContent = weightNames[value];
+    weightSlider.setAttribute("aria-valuetext", weightNames[value]);
+  }
+  weightElement.addEventListener("change", syncWeightSlider);
+  weightSlider.addEventListener("input", () => {
+    state.weights[weightElement.value] = weightSlider.valueAsNumber;
+    syncWeightSlider();
+    weightsDirty = true;
+    requestInteractivePreview();
+    recordEdit(weightSlider);
+  });
+  transparentPng.addEventListener("change", () => {
+    state.transparent = transparentPng.checked;
+    recordEdit();
+  });
+  plot.addEventListener("pointerdown", event => {
+    if (!state.stems.length || event.button !== 0 || pointers.size >= 2) return;
+    cameraTransition = null;
+    plot.setPointerCapture(event.pointerId);
+    for (const position of pointers.values()) position.tap = false;
+    pointers.set(event.pointerId, {
+      x: event.clientX, y: event.clientY, startX: event.clientX, startY: event.clientY,
+      tap: pointers.size === 0, touch: event.pointerType === "touch",
+    });
+  });
+  plot.addEventListener("pointermove", event => {
+    const old = pointers.get(event.pointerId);
+    if (!old) return;
+    const previousGap = pointerGap();
+    const position = { ...old, x: event.clientX, y: event.clientY };
+    pointers.set(event.pointerId, position);
+    if (pointers.size === 1) {
+      if (position.tap && Math.hypot(position.x - position.startX, position.y - position.startY) < (position.touch ? 8 : 5)) return;
+      const speed = 4.1 / Math.max(plot.clientWidth, 300);
+      orbit((position.x - (position.tap ? position.startX : old.x)) * speed,
+        (position.y - (position.tap ? position.startY : old.y)) * speed);
+      position.tap = false;
+      plot.classList.add("is-dragging");
+    } else {
+      const gap = pointerGap();
+      if (gap > 0 && previousGap > 0) zoomBy(gap / previousGap);
+    }
+  });
+  function finishPointer(event) {
+    const position = pointers.get(event.pointerId);
+    if (position?.tap && event.type === "pointerup" && pointers.size === 1) {
+      selectBloom(bloomAt(event.clientX, event.clientY, position.touch), true);
+    }
+    if (pointers.delete(event.pointerId) && !pointers.size) {
+      plot.classList.remove("is-dragging");
+      if (previewScale === motionScale) requestDraw();
+    }
+  }
+  plot.addEventListener("lostpointercapture", finishPointer);
+  plot.addEventListener("pointercancel", finishPointer);
+  plot.addEventListener("pointerup", finishPointer);
+  plot.addEventListener("wheel", event => {
+    if (!state.stems.length) return;
+    event.preventDefault();
+    const units = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? plot.clientHeight : 1;
+    clearTimeout(wheelEnd);
+    wheelEnd = setTimeout(() => {
+      wheelEnd = 0;
+      if (!pointers.size) requestDraw();
+    }, 120);
+    zoomBy(Math.exp(clamp(-event.deltaY * units * .0014, -.27, .27)));
+  }, { passive: false });
+  plot.addEventListener("keydown", event => {
+    if (!state.stems.length) return;
+    switch (event.key) {
+      case "ArrowLeft": orbit(-.17, 0); break;
+      case "ArrowRight": orbit(.17, 0); break;
+      case "ArrowUp": orbit(0, -.14); break;
+      case "ArrowDown": orbit(0, .14); break;
+      case "+": case "=": zoomBy(1.12); break;
+      case "-": case "_": zoomBy(1 / 1.12); break;
+      case "Home": resetCamera(); break;
+      default: return;
+    }
+    event.preventDefault();
+  });
+
+
+  function update() {
+    const size = state.stems.length;
+    const description = [];
+    for (const [kind, controls] of flowerControls) {
+      const count = state.stems.filter(stem => stem.kind === kind).length;
+      controls.count.textContent = count;
+      controls.count.setAttribute("aria-label", count + " in the bouquet");
+      controls.remove.disabled = count === 0;
+      controls.add.disabled = size === 12;
+      controls.card.dataset.selected = count > 0;
+      if (count) description.push(count + " " + (count === 1 ? flowers[kind].name.toLowerCase() + " stem" : flowers[kind].plural));
+    }
+    for (const [part, controls] of Object.entries(materialControls)) {
+      const selected = state[part];
+      controls.name.textContent = selected.name === "Custom" ? selected.color.toUpperCase() : selected.name;
+      controls.label.dataset.selected = selected.name === "Custom";
+      if (selected.name === "Custom") {
+        controls.input.value = selected.color;
+        controls.label.style.setProperty("--swatch", selected.color);
+        const [r, g, b] = rgb(selected.color);
+        controls.label.style.setProperty("--swatch-ink", .299 * r + .587 * g + .114 * b > 145 ? "#252e25" : "#fffaf0");
+      }
+      for (const { button, name } of controls.buttons) {
+        button.setAttribute("aria-pressed", selected.name === name);
+      }
+    }
+    for (const button of styleButtons) {
+      button.setAttribute("aria-pressed", state.style === button.dataset.style);
+    }
+    stemCount.textContent = size + (size === 1 ? " stem" : " stems");
+    plot.setAttribute("aria-label", size
+      ? "3D ASCII bouquet with " + description.join(", ") + ", " + state.paper.name.toLowerCase() +
+        " paper, and a " + state.ribbon.name.toLowerCase() + " ribbon " + state.style
+      : "Empty bouquet");
+    download.disabled = size === 0;
+    resetView.disabled = size === 0;
+    bestView.disabled = size === 0;
+    clearBouquet.disabled = size === 0;
+    updateGroupMenu();
+    updateBloomEditor();
+    empty.hidden = size > 0;
+    sceneDirty = true;
+    requestDraw();
+  }
+
+  function showNotice(message) {
+    clearTimeout(noticeTimer);
+    notice.hidden = false;
+    notice.textContent = message;
+    noticeTimer = setTimeout(() => { notice.hidden = true; }, 3500);
+  }
+
+  download.addEventListener("click", () => {
+    const view = { ...camera };
+    prepareScene();
+    const image = create("canvas");
+    image.width = viewWidth * sharpScale;
+    image.height = viewHeight * sharpScale;
+    drawBouquet(image.getContext("2d"), sharpScale, view, state.transparent);
+    image.toBlob(blob => {
+      if (!blob) {
+        showNotice("PNG export failed. Please try again.");
+        return;
+      }
+      downloadBlob(blob, "ascii-florist-bouquet.png");
+      showNotice("PNG download started.");
+    }, "image/png");
+  });
+
+  makeFlowerMenu();
+  for (const [part, material] of Object.entries(materials)) makePalette(part, material);
+  for (const button of styleButtons) {
+    button.addEventListener("click", () => {
+      state.style = button.dataset.style;
+      update();
+      recordEdit();
+    });
+  }
+  update();
+  currentDesign = JSON.stringify(designData());
+})();
+</script>
+</body>
+</html>
